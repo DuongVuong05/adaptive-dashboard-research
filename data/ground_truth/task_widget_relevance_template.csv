@@ -1,0 +1,3 @@
+RoleCode,TaskCode,WidgetCode,GradedRelevance,AnnotationSource,AnnotatorNotes
+# Template for G-03 Blinded Expert Annotation (do not use synthetic/circular labels for final evaluation).
+# Populate GradedRelevance in {0,1,2,3} and set AnnotationSource=EXPERT_RUBRIC_G03, then freeze SHA-256 before running evaluation.
