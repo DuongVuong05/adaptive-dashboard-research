@@ -1,0 +1,38 @@
+# ============================================================================
+# G1 STEP 4 — E2E ENVIRONMENT OVERRIDE (độc lập hoàn toàn với Live)
+# Chỉ dùng với:
+#   docker compose -p adaptive-e2e -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.e2e <cmd>
+# KHÔNG BAO GIỜ chạy override này với project Live hoặc thiếu -p adaptive-e2e.
+# ============================================================================
+
+services:
+  db:
+    container_name: adaptive_e2e_db          # Live: adaptive_dashboard_db
+    ports:
+      - "5445:5432"                          # Live: 5442 (chống lệch env vô tình)
+
+  backend:
+    container_name: adaptive_e2e_backend     # Live: adaptive_dashboard_backend
+    ports:
+      - "5006:5000"                          # Live: 5005
+    volumes:
+      - ./e2e_devmail:/devmail               # DEV_MAIL_CATCHER_DIR (E2E only, git-ignored)
+    environment:
+      DEV_MAIL_CATCHER_DIR: ${DEV_MAIL_CATCHER_DIR:-/devmail}
+      DEV_MAIL_CATCHER_ALLOW_PRODUCTION: ${DEV_MAIL_CATCHER_ALLOW_PRODUCTION:-false}
+
+  frontend:
+    container_name: adaptive_e2e_frontend    # Live: adaptive_dashboard_frontend
+    ports:
+      - "3006:3000"                          # Live: 3005
+
+  ai-service:
+    container_name: adaptive_e2e_ai_service  # Live: adaptive_dashboard_ai_service
+
+volumes:
+  postgres_data:
+    name: adaptive_dashboard_e2e_postgres_data   # Live: adaptive_dashboard_postgres_data
+
+networks:
+  adaptive-network:
+    name: adaptive_dashboard_e2e_network         # Live: adaptive_dashboard_network

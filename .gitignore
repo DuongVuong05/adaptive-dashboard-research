@@ -49,3 +49,4 @@ results/
 
 # Local dotnet tool store (dotnet-ef) — binaries không vào git (G1 STEP 2, 2026-12-11)
 backend/.tools/
+e2e_devmail/
