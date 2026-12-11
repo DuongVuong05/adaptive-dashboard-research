@@ -169,7 +169,6 @@ public class ExcelImportService
                                 NormalizedEmail = userEmail.ToUpperInvariant(),
                                 FullName = stRow.FullName,
                                 AnonymizedSubjectCode = $"SUBJ_{stRow.StudentCode}",
-                                ActiveRoleId = studentRole.Id,
                                 ResearchConsent = false,
                                 ResearchConsentAt = null,
                                 CreatedAt = DateTimeOffset.UtcNow,
@@ -184,6 +183,11 @@ public class ExcelImportService
                                 UserId = appUser.Id,
                                 RoleId = studentRole.Id
                             });
+                            await _db.SaveChangesAsync(ct);
+
+                            // G1 P0-5: gán ActiveRoleId sau khi membership đã tồn tại
+                            // (trg_enforce_active_role_membership từ chối thứ tự ngược lại)
+                            appUser.ActiveRoleId = studentRole.Id;
                             await _db.SaveChangesAsync(ct);
                         }
 

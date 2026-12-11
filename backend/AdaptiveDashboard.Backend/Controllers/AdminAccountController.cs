@@ -244,11 +244,14 @@ public class AdminAccountController : ControllerBase
             ConcurrencyStamp = Guid.NewGuid().ToString("N"),
             CreatedAt = now,
             UpdatedAt = now,
-            InvitedAt = now,
-            ActiveRoleId = targetRole.Id
+            InvitedAt = now
+            // G1 P0-5: ActiveRoleId phải được gán SAU khi dòng AspNetUserRoles đã tồn tại —
+            // trigger trg_enforce_active_role_membership từ chối INSERT user khi ActiveRoleId
+            // chưa có membership tương ứng (23503). Gán ở bước cuối bên dưới.
         };
 
         _db.Users.Add(newUser);
+        await _db.SaveChangesAsync(ct);
 
         _db.UserRoles.Add(new ApplicationUserRole
         {
@@ -256,6 +259,11 @@ public class AdminAccountController : ControllerBase
             RoleId = targetRole.Id,
             AssignedAt = now
         });
+        await _db.SaveChangesAsync(ct);
+
+        // G1 P0-5: membership đã tồn tại — gán ActiveRoleId an toàn qua trigger
+        newUser.ActiveRoleId = targetRole.Id;
+        await _db.SaveChangesAsync(ct);
 
         // If STUDENT role and StudentCode provided, ensure Student profile record
         if (normalizedRole == RoleCodes.Student && !string.IsNullOrWhiteSpace(request.StudentCode))

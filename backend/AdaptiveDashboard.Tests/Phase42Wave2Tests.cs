@@ -828,6 +828,43 @@ public class Phase42Wave2Tests : IAsyncLifetime
     // =========================================================================
 
     [Fact]
+    public async Task BatchD_05_AdminCreateMember_AssignsRoleMembershipAndActiveRole_WithoutTriggerViolation()
+    {
+        // G1 P0-5 regression: POST /api/admin/accounts used to set ActiveRoleId on the new user
+        // before the AspNetUserRoles row existed — trigger trg_enforce_active_role_membership
+        // rejected the INSERT with 23503 and the endpoint returned HTTP 500 (caught by the E2E
+        // rehearsal on 2026-12-12). The fix persists membership first, then assigns ActiveRoleId.
+        var adminToken = await CreateAdminTokenAsync("d05_adm");
+        _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+
+        var email = $"d05_mem_{Guid.NewGuid().ToString("N")[..8]}@test.local";
+        var createResp = await _client.PostAsJsonAsync("/api/admin/accounts", new
+        {
+            fullName = "D05 Member",
+            email,
+            role = "STUDENT"
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var createJson = await createResp.Content.ReadFromJsonAsync<JsonElement>();
+        Guid newUserId = Guid.Parse(createJson.GetProperty("userId").GetString()!);
+
+        var user = await _db!.Users.AsNoTracking().FirstAsync(u => u.Id == newUserId);
+        Assert.Equal(AccountStatuses.Invited, user.AccountStatus);
+        Assert.False(user.IsActive);
+        Assert.False(user.EmailConfirmed);
+
+        var membership = await _db.UserRoles.AsNoTracking()
+            .SingleAsync(ur => ur.UserId == newUserId);
+        Assert.Equal(DatabaseSeeder.StudentRoleId, membership.RoleId);
+        Assert.Equal(DatabaseSeeder.StudentRoleId, user.ActiveRoleId);
+
+        var invitation = await _db.AccountInvitations.AsNoTracking()
+            .SingleAsync(i => i.UserId == newUserId);
+        Assert.False(invitation.IsAccepted);
+        Assert.False(invitation.IsRevoked);
+    }
+
+    [Fact]
     public async Task BatchE_01_InteractionAndRecommendation_LinkExperimentSessionAndTask_NullOutsideSession()
     {
         await AcademicP2Seeder.EnsureWave2SyntheticAcademicAndTaskDataAsync(_db!);
