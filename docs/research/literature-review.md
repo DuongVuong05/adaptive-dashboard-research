@@ -46,19 +46,34 @@ Theo Jannach et al. (2018) và Hu et al. (2008), hệ thống gợi ý kết h�
 
 ---
 
-## 6. Tài liệu tham khảo chính (References)
+## 6. Tài liệu tham khảo chính (References — kiểu author-year, sắp theo tên tác giả)
 
-1. Brooke, J. (1996). SUS: A 'quick and dirty' usability scale. In *Usability Evaluation in Industry* (pp. 189–194). Taylor & Francis.
-2. Burke, R. (2002). Hybrid recommender systems: Survey and experiments. *User Modeling and User-Adapted Interaction*, 12(4), 331–370.
-3. Gajos, K. Z., Czerwinski, M., Tan, D. S., & Weld, D. S. (2006). Exploring the design space for adaptive graphical user interfaces. *Proceedings of AVI 2006*, 201–208.
-4. Hart, S. G. (2006). NASA-Task Load Index (NASA-TLX); 20 years later. *Proceedings of the Human Factors and Ergonomics Society Annual Meeting*, 50(9), 904–908.
-5. Hu, Y., Koren, Y., & Volinsky, C. (2008). Collaborative filtering for implicit feedback datasets. *Proceedings of IEEE ICDM 2008*, 263–272.
-6. Jameson, A. (2008). Adaptive interfaces and agents. In *The Human-Computer Interaction Handbook* (2nd ed., pp. 433–458). Lawrence Erlbaum Associates.
-7. Jannach, D., Lerche, L., & Zanker, M. (2018). Recommending based on implicit feedback. In *Social Information Access* (pp. 510–569). Springer.
-8. Järvelin, K., & Kekäläinen, J. (2002). Cumulated gain-based evaluation of IR techniques. *ACM Transactions on Information Systems (TOIS)*, 20(4), 422–446.
-9. Kang, W.-C., & McAuley, J. (2018). Self-attentive sequential recommendation. *Proceedings of IEEE ICDM 2018*, 197–206. *(Tham chiếu hướng mở rộng Future Work)*.
-10. Matcha, W., Uzir, N. A., Gasevic, D., & Pardo, A. (2020). A systematic review of empirical studies on learning analytics dashboards: A self-regulated learning perspective. *IEEE Transactions on Learning Technologies*, 13(2), 226–245.
-11. Ricci, F., Rokach, L., & Shapira, B. (2015). *Recommender Systems Handbook* (2nd ed.). Springer.
-12. Shneiderman, B. (2020). Human-centered AI: Reliable, safe & trustworthy. *International Journal of Human–Computer Interaction*, 36(6), 495–504.
-13. Tintarev, N., & Masthoff, J. (2015). Explaining recommendations: Design and evaluation. In *Recommender Systems Handbook* (pp. 353–382). Springer.
-14. Verbert, K., Duval, E., Klerkx, J., Govaerts, S., & Santos, J. L. (2013). Learning analytics dashboard applications. *American Behavioral Scientist*, 57(10), 1500–1509.
+Brooke, J. (1996). SUS: A 'quick and dirty' usability scale. In *Usability Evaluation in Industry* (pp. 189–194). Taylor & Francis.
+
+Burke, R. (2002). Hybrid recommender systems: Survey and experiments. *User Modeling and User-Adapted Interaction*, 12(4), 331–370.
+
+Gajos, K. Z., Czerwinski, M., Tan, D. S., & Weld, D. S. (2006). Exploring the design space for adaptive graphical user interfaces. *Proceedings of AVI 2006*, 201–208.
+
+Hart, S. G. (2006). NASA-Task Load Index (NASA-TLX); 20 years later. *Proceedings of the Human Factors and Ergonomics Society Annual Meeting*, 50(9), 904–908.
+
+Hu, Y., Koren, Y., & Volinsky, C. (2008). Collaborative filtering for implicit feedback datasets. *Proceedings of IEEE ICDM 2008*, 263–272.
+
+Jameson, A. (2008). Adaptive interfaces and agents. In *The Human-Computer Interaction Handbook* (2nd ed., pp. 433–458). Lawrence Erlbaum Associates.
+
+Jannach, D., Lerche, L., & Zanker, M. (2018). Recommending based on implicit feedback. In *Social Information Access* (pp. 510–569). Springer.
+
+Järvelin, K., & Kekäläinen, J. (2002). Cumulated gain-based evaluation of IR techniques. *ACM Transactions on Information Systems (TOIS)*, 20(4), 422–446.
+
+Kang, W.-C., & McAuley, J. (2018). Self-attentive sequential recommendation. *Proceedings of IEEE ICDM 2018*, 197–206. *(Tham chiếu hướng mở rộng Future Work)*.
+
+Matcha, W., Uzir, N. A., Gasevic, D., & Pardo, A. (2020). A systematic review of empirical studies on learning analytics dashboards: A self-regulated learning perspective. *IEEE Transactions on Learning Technologies*, 13(2), 226–245.
+
+Ricci, F., Rokach, L., & Shapira, B. (2015). *Recommender Systems Handbook* (2nd ed.). Springer.
+
+Shneiderman, B. (2020). Human-centered AI: Reliable, safe & trustworthy. *International Journal of Human–Computer Interaction*, 36(6), 495–504.
+
+Tintarev, N., & Masthoff, J. (2015). Explaining recommendations: Design and evaluation. In *Recommender Systems Handbook* (pp. 353–382). Springer.
+
+Verbert, K., Duval, E., Klerkx, J., Govaerts, S., & Santos, J. L. (2013). Learning analytics dashboard applications. *American Behavioral Scientist*, 57(10), 1500–1509.
+
+> **Ghi chú trích dẫn:** toàn văn tài liệu dùng kiểu **author-year** nhất quán (không đánh số); danh mục sắp theo bảng chữ cái tên tác giả. Không bổ sung tài liệu tham khảo nào chưa được xác minh.

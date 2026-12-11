@@ -32,7 +32,7 @@
 > - **`TrustScore`** đo độ tin tưởng vào hệ thống đề xuất/giải thích (thang Likert 1–5, 5 câu hỏi).  
 > - **`SUS`** đo độ khả dụng tổng quát (0–100, 10 câu hỏi).  
 > - **`Raw NASA-TLX`** đo tải nhận thức (0–100, 6 chiều).  
-> - **`SatisfactionScore`** là biến riêng biệt nếu GVHD phê duyệt thang đo độc lập; **tuyệt đối không dùng `TrustScore` thay thế cho `SatisfactionScore`** (hiện `ExperimentsController.cs:908` đang gán trùng `session.SatisfactionScore = computedTrust` — đã đưa vào Quyết định 1 trình GVHD).
+> - **`SatisfactionScore`** là biến riêng biệt theo **DEC-02** — code hiện tại **KHÔNG sao chép** `TrustScore` sang `SatisfactionScore` (`ExperimentsController.cs` đánh dấu "DEC-02: NEVER copy computedTrust into SatisfactionScore", cột được giữ `null` riêng biệt). Trạng thái quyết định: `PENDING GVHD APPROVAL` (QD-4/DEC-01).
 
 ---
 
@@ -40,10 +40,10 @@
 
 | Câu hỏi / Giả thuyết | Lớp thí nghiệm | Chỉ số kiểm chứng chính | Trạng thái triển khai thực tế trong mã nguồn |
 |---|---|---|---|
-| **RQ1 / H1** | Main Experiment (`D0` vs `D1`) | `DurationMs`, `Task Success Rate`, `ClickCount`, `SUS`, `Raw NASA-TLX` | **Đã triển khai đầy đủ** (Backend + Frontend + DB test cô lập; Live DB chờ migration). |
+| **RQ1 / H1** | Main Experiment (`D0` vs `D1`) | `DurationMs`, `Task Success Rate`, `ClickCount`, `SUS`, `Raw NASA-TLX` | **Đã triển khai đầy đủ** (Backend + Frontend + DB test cô lập **178/0/83**; Live DB đã áp đủ migration 000–006, phase PILOT đang hoạt động). |
 | **RQ2 / H2** | Main Experiment (`D1` vs `D2`) | `DurationMs`, `Task Success Rate`, `ClickCount`, `SUS`, `Raw NASA-TLX` | **Đã triển khai đầy đủ** với thuật toán `A3` (`0.4R+0.4I+0.2E`) & `RecencyAwareRanking` (half-life 7 ngày). |
-| **RQ3 / H3** | Algorithm Ablation (`A0` / `A1` / `A2` / `A3`) | `NDCG@K`, `Precision@K`, `MRR@K` (offline) | **Triển khai một phần:** Backend `RecommendationEngineService.cs` đã cài đủ 6 cấu hình (`A0`, `A1`, `A2`, `A3`, `POPULARITY`, `RECENCY_AWARE`) qua API; **chưa có** script Python đánh giá offline + bộ nhãn relevance độc lập, và cần tách sạch tín hiệu `LIKE`/`DISLIKE` trong `InteractionsController.cs:673-674` khỏi `ImplicitScore`. |
-| **RQ4 / H4** | Explainability (`D2` ON vs `D2` OFF) | `TrustScore`, `Acceptance Rate`, `SUS`, `Raw NASA-TLX` | **Đã triển khai đầy đủ** về kỹ thuật (`ShowExplanations` từ DB → API → `RecommendationCard.tsx`, PASS `BR-02`); chờ GVHD chốt tỷ lệ phân bổ ON/OFF và tách `SatisfactionScore`. |
+| **RQ3 / H3** | Algorithm Ablation (`A0` / `A1` / `A2` / `A3`) | `NDCG@K`, `Precision@K`, `MRR@K` (offline) | **Triển khai đầy đủ về kỹ thuật:** Backend cài đủ 6 cấu hình qua API; pipeline offline đã có (`scripts/run_full_evaluation.py` + `ai-service/evaluation/` — 31/31 pytest, anti-leakage fail-closed đã chứng minh); tín hiệu `LIKE`/`DISLIKE` đã tách khỏi `ImplicitScore` (`InteractionsController.cs:880-881`). **Chờ GVHD chốt G-03 (QD-1)** để đóng băng nhãn relevance độc lập 76 cặp trước khi chạy chỉ số chính thức. |
+| **RQ4 / H4** | Explainability (`D2` ON vs `D2` OFF) | `TrustScore`, `Acceptance Rate`, `SUS`, `Raw NASA-TLX` | **Đã triển khai đầy đủ** về kỹ thuật (`ShowExplanations` từ DB → API → `RecommendationCard.tsx`; tại `D2_OFF` ẩn đồng bộ `reason`/score/`MatchPercentage`/`preview.changes[].summary` — PASS `BR-02`, `PP_05`); `SatisfactionScore` đã tách theo DEC-02. Chờ GVHD chốt QD-3/QD-4. |
 
 ---
 

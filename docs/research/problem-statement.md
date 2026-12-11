@@ -41,3 +41,27 @@ Nghiên cứu tập trung vào dashboard trong môi trường giáo dục đại
 - Sinh viên.
 
 Đối tượng cá nhân hóa là danh sách widget, thứ tự hiển thị và cách bố trí dashboard.
+
+## 1.6. Khoảng trống nghiên cứu (Research Gap)
+
+Trên cơ sở 14 công trình đã tổng quan trong `literature-review.md`:
+
+1. **Dashboard đào tạo hiện tại chủ yếu tĩnh hoặc chỉ phân vai trò** (Verbert et al., 2013; Matcha et al., 2020) — chưa mô hình hóa và đáp ứng sự khác biệt hành vi giữa những cá nhân **trong cùng một vai trò**.
+2. **Các hệ thống thích ứng UI kinh điển** (Gajos et al., 2006; Jameson, 2008) ít xét đồng thời **ràng buộc RBAC cứng** của hệ thống đào tạo — yếu tố bắt buộc khi đề xuất widget đa vai trò.
+3. **Hệ gợi ý hành vi ngầm định/tường minh** (Hu et al., 2008; Jannach et al., 2018) chưa gắn với **kiểm soát bố cục HCI** (Preview/Accept/Undo, bảo vệ widget ghim/bắt buộc) và **giải thích trung thực** (Tintarev & Masthoff, 2015) trong ngữ cảnh dashboard giáo dục.
+4. **Đánh giá hiện có** hoặc chỉ đo HCI (SUS/NASATLX — Brooke, 1996; Hart, 2006), hoặc chỉ đo IR offline (NDCG/Precision — Järvelin & Kekäläinen, 2002), ít công trình kết hợp **cả hai trên cùng một thiết kế within-subject có đối chứng điều kiện và Ground Truth độc lập** để tránh rò rỉ nhãn.
+
+## 1.7. Đóng góp dự kiến của nghiên cứu (Research Contributions)
+
+**Đóng góp thiết kế & hệ thống (đã triển khai, chưa khẳng định hiệu quả):**
+
+1. Mô hình xếp hạng **Role-aware Hybrid Weighted Ranking `A3`** ($0.4R + 0.4I + 0.2E$) kết hợp **Recency-aware Decay** (half-life 7 ngày), có cơ chế cold-start an toàn (giữ baseline `D1` tới khi đủ tín hiệu).
+2. Khung **thích ứng có kiểm soát** tuân thủ RBAC: Preview → Accept/Reject → Undo, bảo vệ widget bắt buộc/ghim, khóa điều kiện thực nghiệm phía server.
+3. **Hệ thống thực nghiệm** ghi nhận telemetry đầy đủ theo điều kiện (`DashboardCondition`), consent-gated, chấm tác vụ phía server, xuất M10 không PII.
+
+**Đóng góp thực nghiệm (dự kiến — chưa thực hiện, phụ thuộc GVHD và dữ liệu Pilot/Main):**
+
+4. Bằng chứng định lượng cho **RQ1–RQ4/H1–H4** qua thiết kế within-subject 12 block (`D0/D1/D2_OFF/D2_ON`) và ablation `A0–A3` trên Ground Truth độc lập (`G-03`).
+5. Bộ tiêu chí + pipeline đánh giá có thể tái lập (CLI, kiểm định theo `STAT-POL-01`, chống rò rỉ nhãn fail-closed).
+
+> **Lưu ý trung thực khoa học:** các đóng góp thực nghiệm ở trên là **dự kiến** — không tuyên bố bất kỳ giả thuyết nào đã được chứng minh trước khi có dữ liệu và quyết định GVHD.

@@ -45,6 +45,28 @@ Backend khóa chặt `ExperimentSession.CurrentCondition` trên cả `DashboardC
   - Khi kết thúc làm quen, hệ thống thực hiện **Profile Freeze (`IsProfileFrozen = true`)** chuyển sang **`D2_EVALUATION`** để đo tác vụ ổn định mà không làm dịch chuyển bố cục giữa chừng.
 - **Bộ 12 tác vụ cân bằng (`4 / 4 / 4` theo 3 vai trò):** Chấm điểm chính xác phía server (`CorrectAnswer`, không tiết lộ đáp án đúng trong khi đo). Trong khi bấm giờ, `ExperimentModal` tự thu gọn thành **thanh tác vụ nổi ở góc dưới phải** không che Dashboard; `ClickCount` chỉ đếm tương tác thực trên widget (`CLICK`/`FILTER`/`SEARCH`), `DwellTimeMs` đo theo từng widget và chặn trần tối đa `300.000 ms` (5 phút).
 
+### 3b. Tiêu chuẩn Chọn Người tham gia (Participant Eligibility) — `PENDING GVHD`
+
+> **Trạng thái: `PENDING GVHD APPROVAL`** — các tiêu chí dưới đây là **đề xuất trình GVHD**, chưa phải chính sách chính thức:
+
+- **Pilot (5–8 người):** sinh viên/nghiên cứu viên có tài khoản email hợp lệ của trường; đồng ý tham gia (ký phiếu Informed Consent); không bắt buộc có kinh nghiệm với Dashboard đào tạo (cần đa dạng mức độ quen thuộc để ước lượng phương sai).
+- **Main (24–36 người):** cùng tiêu chí cơ bản; ưu tiên cân bằng theo vai trò (≈ 8–12 người/vai trò: Lãnh đạo / Giảng viên / Sinh viên) để đủ số phiên cho 12 block; không tuyển người tham gia từng tham gia Pilot.
+- **Tiêu chí loại trừ đề xuất:** người tham gia trực tiếp phát triển hệ thống; tài khoản `ADMIN`/demo; người không hoàn thành phiếu đồng thuận.
+- *(Chờ GVHD quyết định chính thức ngành học / năm học / mức bắt buộc trước khi tuyển.)*
+
+### 3c. Các Đe dọa Hiệu lực (Threats to Validity)
+
+| Nhóm đe dọa | Đe dọa | Biện pháp giảm thiểu |
+|---|---|---|
+| Internal validity | Hiệu ứng học tập/thứ tự giữa các điều kiện | 12 block counterbalanced (6 hoán vị × 2 thứ tự explanation), gán tự động phía server |
+| Internal validity | Khác biệt hồ sơ hành vi giữa `D2_OFF` và `D2_ON` | Profile Freeze (`IsProfileFrozen`) trước khi vào giai đoạn đánh giá |
+| Internal validity | Nhiễu do meta-UI / dwell time bất thường | Loại meta-UI khỏi `ImplicitScore`; trần dwell 300 s; `InteractionCount` do server tính |
+| Construct validity | `TrustScore` đo nhầm khái niệm | Tách `SatisfactionScore` (DEC-01/02); 3 thang độc lập SUS / Raw NASA-TLX / Trust |
+| Construct validity | Nhãn relevance vòng tròn (target leakage) | Ground Truth độc lập G-03 chấm mù bởi chuyên gia + anti-leakage fail-closed |
+| External validity | Dữ liệu nghiệp vụ mô phỏng, quy mô nhỏ | Công bố rõ tính thăm dò; Main Study 24–36 người theo power analysis sau Pilot |
+| Statistical conclusion | So sánh bội / p-hacking | Holm-Bonferroni; chính sách phân tích đóng băng trước (QD-5); sensitivity analysis thay vì xóa outlier |
+| Statistical conclusion | Dữ liệu khuyết / phiên bỏ dở | Complete-case cho phiên COMPLETED đủ 4 điều kiện; báo cáo attrition (CONSORT-style) |
+
 ---
 
 ## 4. Kịch bản Demo & Xác minh Bắt buộc: Giảng viên A vs. Giảng viên B (Mục V)

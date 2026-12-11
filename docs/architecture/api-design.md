@@ -14,9 +14,21 @@ Base URL: `/api`
 
 | Method | Endpoint | Quyền | Mô tả |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | Public | Đăng nhập bằng Username/Password, trả về JWT Token và thông tin User Profile |
-| `GET` | `/api/auth/me` | Authenticated | Trích xuất thông tin người dùng hiện tại từ Claims |
-| `POST` | `/api/auth/switch-role` | Authenticated | Chuyển đổi vai trò làm việc đang kích hoạt (nếu có nhiều vai trò hợp lệ) |
+| `POST` | `/api/auth/login` | Public | Đăng nhập bằng Username/Password. Với tài khoản Admin: trả `requiresOtp: true` + `challengeToken` (OTP gửi qua email/SMTP). |
+| `POST` | `/api/auth/verify-otp` | Public | Xác thực OTP 2FA cho Admin — body `{ challengeToken, otp }` → trả `{ success, token }`. |
+| `POST` | `/api/auth/resend-otp` | Public | Gửi lại OTP cho challenge hiện tại — body `{ challengeToken }`. |
+| `GET` | `/api/auth/me` | Authenticated | Trích xuất thông tin người dùng hiện tại từ Claims. |
+| `POST` | `/api/auth/switch-role` | Authenticated | Chuyển đổi vai trò làm việc đang kích hoạt (nếu có nhiều vai trò hợp lệ). |
+| `POST` | `/api/auth/consent` | Authenticated | Cập nhật đồng thuận thu thập dữ liệu nghiên cứu — body `{ consent: bool }`; trả `researchConsent`/`researchConsentAt`. Cổng đạo đức: khi `false`, `/api/interactions` bỏ qua ghi nhận (`consentSkipped`). |
+| `GET` | `/api/auth/invitation-details` | Public | Xem chi tiết lời mời kích hoạt tài khoản — query `token`. |
+| `POST` | `/api/auth/accept-invitation` | Public | Kích hoạt tài khoản thành viên — body `{ token, password, confirmPassword }`. |
+| `GET` | `/api/auth/verify-email` | Public | Xác thực email bằng token (query `token` — tương đương xem invitation-details). |
+| `POST` | `/api/auth/forgot-password` | Public | Yêu cầu đặt lại mật khẩu — body `{ email }`. |
+| `POST` | `/api/auth/reset-password` | Public | Đặt lại mật khẩu — body `{ token, newPassword, confirmPassword }`. |
+| `POST` | `/api/auth/resend-verification` | Public | Gửi lại email xác thực — body `{ email }`. |
+| `POST` | `/api/auth/logout` | Authenticated | Thu hồi token (ITokenRevocationService). |
+
+> **Quản lý tài khoản (`/api/admin/accounts` — chỉ `ADMIN`):** `GET /` (danh sách), `POST /` (tạo thành viên — body `{ fullName, email, role, department?, userCode?, studentCode? }`, trả 201 + gửi thư mời), `GET /{id}`, `PUT /{id}`, `DELETE /{id}`, `POST /{id}/resend-invitation`, `POST /{id}/revoke-invitation`, `POST /test-email`.
 
 ### 2.2. Dashboard & Layouts (`/api/dashboard`)
 

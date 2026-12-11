@@ -109,9 +109,9 @@ Hệ thống định nghĩa chính xác **15 Widgets (W01 – W15)** với các 
   - `ParticipantCode` (VARCHAR(50)): Mã ẩn danh (ví dụ `EXP_P001`).
   - `RoleId` (UUID, FK $\rightarrow$ AspNetRoles.Id)
   - `ConditionOrder` (VARCHAR(50)): Thứ tự điều kiện (ví dụ `D0->D1->D2` hoặc `D1->D2->D0`).
-  - `CurrentCondition` (VARCHAR(10)): `D0`, `D1`, `D2`.
+  - `CurrentCondition` (VARCHAR(20)): `D0`, `D1`, `D2`, `D2_OFF`, `D2_ON` (điều kiện 4 giai đoạn controlled).
   - `Status` (VARCHAR(30)): `IN_PROGRESS`, `COMPLETED`.
-  - `SatisfactionScore`, `SusScore` (DOUBLE): Điểm đo độ khả dụng SUS và mức độ hài lòng.
+  - `SusScore` (DOUBLE): điểm SUS chuẩn hóa (0–100). `SatisfactionScore` (DOUBLE, NULL): giữ **riêng biệt, không sao chép từ TrustScore** (DEC-01/02); hài lòng chủ quan được đo bằng 3 thang độc lập SUS / Raw NASA-TLX / TrustScore.
   - `FeedbackNotes` (TEXT)
   - `StartedAt`, `CompletedAt` (TIMESTAMPTZ)
 - `ExperimentTasks`:
@@ -126,7 +126,7 @@ Hệ thống định nghĩa chính xác **15 Widgets (W01 – W15)** với các 
   - `Id` (UUID, PK)
   - `ExperimentSessionId` (UUID, FK $\rightarrow$ ExperimentSessions.Id)
   - `ExperimentTaskId` (UUID, FK $\rightarrow$ ExperimentTasks.Id)
-  - `DashboardCondition` (VARCHAR(10)): `D0`, `D1`, `D2`.
+  - `DashboardCondition` (VARCHAR(20)): `D0`, `D1`, `D2`, `D2_OFF`, `D2_ON` (CHECK constraint của migration 002/006). Ngoài `ExperimentResults`, cột `DashboardCondition` (NULL, cùng miền 5 giá trị) còn có trên 4 bảng telemetry — `Recommendations`, `RecommendationFeedbacks`, `UserInteractions`, `WidgetFeedbacks` (migration 006).
   - `DurationMs` (INT): Thời gian hoàn thành tác vụ (ms).
   - `IsCompleted`, `IsSuccessful` (BOOLEAN): Tỷ lệ hoàn thành và chính xác.
   - `ClickCount`, `InteractionCount` (INT): Chi phí thao tác.
