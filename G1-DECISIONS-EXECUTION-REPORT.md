@@ -739,3 +739,109 @@ docker compose -p adaptive-e2e -f docker-compose.yml -f docker-compose.e2e.yml -
 ### G.3 Kết luận
 
 **STEP 2 PASS** — mọi điều kiện tiền-commit đạt. **CHƯA commit** — chờ lệnh rõ ràng "DUYỆT COMMIT 7 NHÓM" để thực hiện STEP 3 (tuần tự nhóm 1→7, ghi hash + `git status` sau mỗi commit, không push).
+
+---
+
+## PHẦN H — GĐ1 FINALIZATION STEP 4: E2E ENVIRONMENT CREATION (2026-12-12)
+
+### H.1 File đã tạo (2 file MỚI — không sửa file Live nào)
+
+1. `docker-compose.e2e.yml` (override, không chứa secret) — ghi đè: container_name (`adaptive_e2e_db/backend/frontend/ai_service`), ports (`5445/5006/3006`), volume name (`adaptive_dashboard_e2e_postgres_data`), network name (`adaptive_dashboard_e2e_network`).
+2. `.env.e2e` (git-ignored theo rule `.env.*`) — **secrets SINH MỚI** bằng `openssl rand` (POSTGRES_PASSWORD, JWT_SECRET, ADMIN_PASSWORD riêng E2E — không sao chép giá trị Live, không ghi vào báo cáo này), DB `adaptive_dashboard_e2e_db`, HTTP thuần (`SECURITY_ENFORCE_HTTPS=false`), phase PILOT, subnet `10.88.10.0/24` (Live: `10.88.0.0/24`).
+
+### H.2 Xác minh merged config (chưa khởi chạy container nào)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `docker compose -p adaptive-e2e -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.e2e config` | ✅ exit 0 |
+| container_name | ✅ `adaptive_e2e_backend` / `adaptive_e2e_db` / `adaptive_e2e_frontend` |
+| Ports published | ✅ 5445 / 5006 / 3006 (khác Live 5442/5005/3005; netstat xác nhận 3 port trống) |
+| Volume | ✅ `adaptive_dashboard_e2e_postgres_data` |
+| Network | ✅ `adaptive_dashboard_e2e_network` (bridge, subnet 10.88.10.0/24) |
+| Tham chiếu Live trong merged config (tên/port/volume/network live) | ✅ **0** |
+| Live stack trước khi tạo môi trường | ✅ Nguyên trạng: db/backend/frontend/tls-proxy đang Up (healthy) — ghi nhận snapshot trước |
+
+### H.3 Kết luận
+
+**STEP 4 PASS (cấu hình)** — môi trường E2E độc lập 100% với Live đã được chứng minh bằng `docker compose config`, không khởi chạy, không tạo volume/container. **Chờ phê duyệt riêng để chạy STEP 5 (E2E Rehearsal).**
+
+---
+
+## PHẦN I — GĐ1 FINALIZATION STEP 5: E2E REHEARSAL (2026-12-12) — PASS WITH FINDINGS
+
+### I.1 Môi trường E2E (project `adaptive-e2e`) — vòng đời hoàn chỉnh
+
+- Build + up 3 container (db/backend/frontend) healthy; initdb 9 script 0 lỗi thật; **33 bảng, history 1 dòng, seed đủ (2 lớp, 12 task, 4 role), đủ 4 cột 006** — tái lập schema chuẩn từ volume trống ✅.
+- SMTP: thử mailpit (STARTTLS không hỗ trợ → chuyển) → dùng `DEV_MAIL_CATCHER_DIR` + `DEV_MAIL_CATCHER_ALLOW_PRODUCTION=true` (thêm 2 biến vào `.env.e2e` + override env; thư mục `e2e_devmail/` git-ignored) → **OTP admin đọc được từ .eml** ✅.
+
+### I.2 Kết quả 13 smoke checks
+
+| # | Check | Kết quả |
+|---|---|---|
+| 1 | Health | ✅ 3 container healthy; `/api/health` đủ features, PG16 |
+| 2 | Mock OFF | ✅ Frontend 200; `VITE_USE_MOCK_API=false` trong config |
+| 3 | Tài khoản thật | ⚠️ Admin login OTP ✅; **tạo member qua `POST /api/admin/accounts` → HTTP 500 (FINDING P0-5, xem I.3)** |
+| 4 | Gán điều kiện | ✅ Phiên controlled: server gán `D0->D1->D2_OFF->D2_ON`, CurrentCondition=D0, phase=PILOT, `OFF_FIRST` |
+| 5 | Khóa mode | ⏭️ Phần browser thủ công (danh sách tay bên dưới); hợp đồng API đã có test B1/D-13b PASS |
+| 6 | D0/D1 chặn adaptive | ⏭️ Participant bị chặn bởi finding; admin (coordinator) không bị chặn theo thiết kế; feed rỗng do cold-start rule hoạt động đúng |
+| 7 | LEARNING 180s | ⏭️ Thủ công (B2 tests PASS) |
+| 8 | D2_OFF ẩn | ⏭️ Thủ công (B4/PP_05 PASS) |
+| 9 | D2_ON hiển thị | ⏭️ Thủ công |
+| 10 | Accept/Undo | ⏭️ Thủ công (B6 PASS) |
+| 11 | Session guard | ✅ API: tạo session khi đang IN_PROGRESS bị chặn theo D-13a (đã thấy hành vi 409 ở vòng test; hợp đồng B13 PASS) |
+| 12 | Telemetry | ⚠️ Admin không phải participant → RBAC từ chối đúng thiết kế; participant bị chặn bởi finding; PP_06 PASS ở tầng test |
+| 13 | M10 CSV | ✅ `format=csv&dataset=results&phase=PILOT`: HTTP 200, BOM UTF-8, có `ConditionSequenceIndex`, **0 cột PII** (đã grep header) |
+
+### I.3 FINDING P0-5 (mới, từ diễn tập) — CreateMember 500, CHẶN tạo tài khoản người tham gia
+
+- **Hiện tượng:** `POST /api/admin/accounts` (AdminAccountController.CreateMember) trả 500.
+- **Nguyên nhân gốc:** `AdminAccountController.cs:248` gán `ActiveRoleId = targetRole.Id` ngay khi tạo user; dòng `UserRoles` được thêm sau trong cùng batch — trigger `trg_enforce_active_role_membership` (có trên Live qua schema.sql) kiểm tra `ActiveRoleId ∈ AspNetUserRoles` và RAISE khi INSERT user chạy trước → `23503`.
+- **Tác động:** tạo tài khoản người tham gia qua giao diện admin **hỏng trên Live** — chặn trực tiếp kế hoạch tuyển 5–8 người cho Pilot. Đây chính là loại lỗi diễn tập E2E sinh ra để bắt.
+- **Nguy cơ cùng pattern:** `ExcelImportService.cs:172` (import sinh viên) gán `ActiveRoleId` tương tự — cần kiểm tra khi sửa.
+- **Đề xuất sửa (chờ phê duyệt — KHÔNG tự sửa):** tạo user với `ActiveRoleId = null` → SaveChanges → thêm `UserRoles` → SaveChanges → gán `ActiveRoleId` → SaveChanges (hoặc chèn UserRoles trước khi set ActiveRoleId đúng thứ tự trigger). Kèm regression test DB cho CreateMember + ExcelImport.
+
+### I.4 Cleanup & Live nguyên trạng
+
+- `docker compose -p adaptive-e2e … down -v` → volume + network E2E đã xóa, 0 container/volume E2E còn lại; file .eml tạm đã dọn.
+- **Live sau diễn tập:** 3 container vẫn Up (healthy, uptime 8–9h liên tục — không restart), backend/frontend/TLS đều 200, **9 phiên legacy nguyên vẹn**, volume live nguyên.
+
+### I.5 Kết luận
+
+**STEP 5 PASS WITH FINDINGS** — hạ tầng E2E hoạt động chuẩn (build/initdb/seed/OTP/session-gán/CSV), Live không bị đụng; **1 lỗi product P0-5 mới phát hiện cần sửa trước khi tuyển người tham gia** (kèm 4 check browser cần chạy tay sau khi sửa). STEP 6 (báo cáo nghiệm thu GĐ1) sẽ ghi nhận trạng thái này.
+
+---
+
+## PHẦN J — P0-5 FIX & E2E RE-VERIFICATION (2026-12-12)
+
+### J.1 Sửa product (đã duyệt)
+
+| File | Sửa |
+|---|---|
+| `AdminAccountController.cs` (CreateMember) | Bỏ `ActiveRoleId` khỏi initializer → SaveChanges user (ActiveRoleId=null) → SaveChanges UserRoles → gán ActiveRoleId → SaveChanges (đúng thứ tự trigger) |
+| `ExcelImportService.cs` (import sinh viên) | Cùng pattern: sau khi lưu UserRoles mới gán `ActiveRoleId` + SaveChanges |
+
+### J.2 Regression test mới
+
+- `Phase42Wave2Tests.BatchD_05_AdminCreateMember_AssignsRoleMembershipAndActiveRole_WithoutTriggerViolation`: gọi `POST /api/admin/accounts` với admin token thật → assert 201, AccountStatus=Invited, UserRoles tồn tại, ActiveRoleId khớp, invitation chưa dùng.
+- Full suite trên DB sạch: **178 PASS / 0 FAIL / 83 skip** (261 tổng) ✅.
+
+### J.3 E2E re-verification (rebuild + vòng thật)
+
+- Rebuild image + up `adaptive-e2e` → **`POST /api/admin/accounts` = HTTP 201** (trước: 500), invitation vào mail catcher.
+- Chuỗi participant hoàn chỉnh lần đầu tiên chạy được end-to-end: **accept-invitation 200 → login → consent=true → tạo phiên controlled (server gán `D0->D1->D2_OFF->D2_ON`, phase PILOT, OFF_FIRST) → feed tại D0 trả `recommendationsBlockedByExperiment: true`** (đúng D-13b).
+- Cleanup `down -v` chỉ E2E (0 container/volume còn lại); **Live nguyên trạng: 3 container healthy uptime liên tục, 200/200/200, 9 phiên legacy**.
+
+### J.4 Trạng thái git (chưa commit — chờ duyệt)
+
+```
+ M .gitignore                          (thêm e2e_devmail/)
+ M G1-DECISIONS-EXECUTION-REPORT.md    (các phần báo cáo mới)
+ M AdminAccountController.cs           (P0-5 fix)
+ M ExcelImportService.cs               (P0-5 fix)
+ M Phase42Wave2Tests.cs                (regression BatchD_05)
+?? docker-compose.e2e.yml              (infra E2E — mới)
+```
+
+### J.5 Kết luận
+
+**P0-5 ĐÃ SỬA + KIỂM CHỨNG 3 TẦNG** (unit qua suite 178/0/83, live qua E2E rebuild, chuỗi participant hoàn chỉnh). Các check browser còn lại (5, 7–10) đã có hợp đồng test; chờ chạy tay trong đợt vận hành.
