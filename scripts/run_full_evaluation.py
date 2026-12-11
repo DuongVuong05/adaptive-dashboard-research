@@ -61,11 +61,12 @@ def main() -> int:
         cfg = DatabaseConfig.from_environment()
         client = PostgresReadOnlyClient(cfg)
         extractor = ExperimentDataExtractor(client)
-        raw_tables = extractor.extract_all()
+        raw_tables = extractor.extract_all_tables()
         if gt_df is not None:
             raw_tables["IndependentGroundTruth"] = gt_df
         cleaner = ExperimentDataCleaner()
-        processed = cleaner.clean_and_build_datasets(raw_tables)
+        cleaned_tables = cleaner.clean_all_raw_tables(raw_tables)
+        processed = cleaner.build_processed_datasets(cleaned_tables)
         exp_df = processed["experiment_dataset"]
         survey_df = processed["survey_dataset"]
         ranking_df = processed["ranking_dataset"]

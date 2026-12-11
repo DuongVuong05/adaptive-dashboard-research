@@ -196,7 +196,6 @@ class ExperimentDataExtractor:
             rf."UserId"::text AS "UserId",
             rf."SessionId"::text AS "SessionId",
             rf."FeedbackAction",
-            rf."PreviousAction",
             rf."DashboardCondition",
             rf."UsefulnessScore",
             rf."TrustScore",
