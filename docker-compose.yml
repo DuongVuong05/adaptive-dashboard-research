@@ -1,0 +1,172 @@
+services:
+  # ============================================================================
+  # 1. DATABASE SERVICE: PostgreSQL 16
+  # ============================================================================
+  db:
+    image: postgres:16-alpine
+    container_name: adaptive_dashboard_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-adaptive_dashboard_db}
+      POSTGRES_USER: ${POSTGRES_USER:-adaptive_user}
+      # Phase 4.2 (SEC-13.3): POSTGRES_PASSWORD is REQUIRED - fail-fast when missing/empty.
+      # No default database password. Generate one with "openssl rand -base64 24"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (no default database password) - generate one with "openssl rand -base64 24"}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5442}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/000_Phase1_Phase2_PrerequisiteSchema_Up.sql:/docker-entrypoint-initdb.d/02_000_prereq_up.sql:ro
+      # Phase 1.2 (P0-2): 000_Baseline creates ExperimentSurveyResponses + security columns
+      # (AccountStatus/IsDemoAccount/OTP tables) required by 001 and by the startup seeder.
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/000_Baseline_P2_P7_Security_Bootstrap.sql:/docker-entrypoint-initdb.d/03_000_baseline.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/001_GroupA_MultiConditionSurveys_Up.sql:/docker-entrypoint-initdb.d/04_001_surveys_up.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/002_Phase42_ExperimentControl_Up.sql:/docker-entrypoint-initdb.d/05_002_exp_control_up.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/003_Phase42_TaskValidation_Up.sql:/docker-entrypoint-initdb.d/06_003_task_val_up.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/004_Phase42_InteractionSessionLinkage_Up.sql:/docker-entrypoint-initdb.d/07_004_session_link_up.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/005_Phase43_D2Learning_Up.sql:/docker-entrypoint-initdb.d/08_005_d2_learning_up.sql:ro
+      - ./backend/AdaptiveDashboard.Backend/Data/SqlMigrations/006_Phase43_TelemetryCondition_Up.sql:/docker-entrypoint-initdb.d/09_006_telemetry_cond_up.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-adaptive_user} -d ${POSTGRES_DB:-adaptive_dashboard_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - adaptive-network
+
+  # ============================================================================
+  # 2. BACKEND API SERVICE: ASP.NET Core Web API (.NET 10.0)
+  # ============================================================================
+  backend:
+    build:
+      context: ./backend/AdaptiveDashboard.Backend
+      dockerfile: Dockerfile
+    container_name: adaptive_dashboard_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_URLS: http://+:5000
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-adaptive_dashboard_db};Username=${POSTGRES_USER:-adaptive_user};Password=${POSTGRES_PASSWORD}
+      # Phase 4.3B pilot: campaign phase (PILOT|MAIN) — override via EXPERIMENT_ACTIVE_PHASE in .env
+      ExperimentSettings__ActivePhase: ${EXPERIMENT_ACTIVE_PHASE:-PILOT}
+      # Phase 4.1 (P1-01): JWT_SECRET is REQUIRED - no default, no fallback. Generate: openssl rand -base64 48
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (no default JWT signing key) - generate one with "openssl rand -base64 48"}
+      Jwt__Issuer: AdaptiveDashboardResearch.Api
+      Jwt__Audience: AdaptiveDashboardResearch.Client
+      Jwt__ExpireMinutes: 480
+      # Phase 4.1 (P1-02): ADMIN_PASSWORD has NO default. Required only when creating the initial
+      # admin (first boot); never overwrites the password of an existing admin account.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@adaptivedashboard.edu.vn}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADAPTIVE_ADMIN_FULLNAME: ${ADAPTIVE_ADMIN_FULLNAME:-System Administrator}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Adaptive Dashboard Research}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3005}
+      # Phase 4.2 (P1-04): transport security. Set SECURITY_ENFORCE_HTTPS=true on staging/production
+      # behind a TLS reverse proxy; /api/health stays plain HTTP for the Docker healthcheck.
+      SECURITY_ENFORCE_HTTPS: ${SECURITY_ENFORCE_HTTPS:-false}
+      SECURITY_ENABLE_HSTS: ${SECURITY_ENABLE_HSTS:-false}
+      SECURITY_HSTS_MAX_AGE_DAYS: ${SECURITY_HSTS_MAX_AGE_DAYS:-365}
+      SECURITY_TRUSTED_NETWORKS: ${SECURITY_TRUSTED_NETWORKS:-10.88.0.0/24}
+      SECURITY_TRUSTED_PROXIES: ${SECURITY_TRUSTED_PROXIES:-}
+      SECURITY_FORWARD_LIMIT: ${SECURITY_FORWARD_LIMIT:-2}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      # Phase 4.2 (P1-05): rate-limit thresholds (per IP). Keep defaults for a shared-NAT lab of 24-36 users.
+      RateLimiting__LoginPermitLimit: ${RateLimiting__LoginPermitLimit:-30}
+      RateLimiting__LoginWindowMinutes: ${RateLimiting__LoginWindowMinutes:-1}
+      RateLimiting__EmailTriggerPermitLimit: ${RateLimiting__EmailTriggerPermitLimit:-5}
+      RateLimiting__EmailTriggerWindowMinutes: ${RateLimiting__EmailTriggerWindowMinutes:-5}
+      RateLimiting__TokenVerifyPermitLimit: ${RateLimiting__TokenVerifyPermitLimit:-15}
+      RateLimiting__TokenVerifyWindowMinutes: ${RateLimiting__TokenVerifyWindowMinutes:-5}
+    ports:
+      - "${BACKEND_PORT:-5005}:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - adaptive-network
+
+  # ============================================================================
+  # 3. FRONTEND SERVICE: React TypeScript + Vite + Nginx Alpine
+  # ============================================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_USE_MOCK_API: "false"
+    container_name: adaptive_dashboard_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3005}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - adaptive-network
+
+  # ============================================================================
+  # 4. OPTIONAL AI & DATA PIPELINE SERVICE (Profile: tools)
+  # ============================================================================
+  ai-service:
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
+    container_name: adaptive_dashboard_ai_service
+    profiles:
+      - tools
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-adaptive_dashboard_db}
+      PGUSER: ${POSTGRES_USER:-adaptive_user}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+    networks:
+      - adaptive-network
+
+# ==============================================================================
+# PERSISTENT STORAGE VOLUMES
+# ==============================================================================
+volumes:
+  postgres_data:
+    name: adaptive_dashboard_postgres_data
+
+# ==============================================================================
+# INTERNAL ISOLATED NETWORK (Explicit Non-Overlapping RFC1918 IPAM Subnet)
+# ==============================================================================
+networks:
+  adaptive-network:
+    name: adaptive_dashboard_network
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: ${DOCKER_NETWORK_SUBNET:-10.88.0.0/24}
+          gateway: ${DOCKER_NETWORK_GATEWAY:-10.88.0.1}
