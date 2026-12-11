@@ -1,4 +1,4 @@
-﻿# Environment
+# Environment
 .env
 .env.*
 !.env.example
@@ -16,6 +16,10 @@ dist/
 # .NET
 bin/
 obj/
+.dotnet_home/
+
+# TypeScript
+*.tsbuildinfo
 
 # IDE
 .vscode/
@@ -27,3 +31,21 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Database backups & dumps (Phase 4.2 SEC-15).
+# Giữ theo dõi: backend/schema.sql và backend/AdaptiveDashboard.Backend/Data/SqlMigrations/*.sql.
+backend/backup_*.sql
+*backup*.sql
+*.sql.bak
+*.dump
+backups/
+
+# Research data & evaluation outputs (G1 D4, 2026-12-11) — datasets không vào git;
+# khả năng tái lập qua scripts/ + schema.sql + SqlMigrations. Giữ tracked: data/ground_truth/.
+data/raw/
+data/processed/
+data/synthetic/
+results/
+
+# Local dotnet tool store (dotnet-ef) — binaries không vào git (G1 STEP 2, 2026-12-11)
+backend/.tools/
