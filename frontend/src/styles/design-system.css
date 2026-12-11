@@ -1,0 +1,332 @@
+:root {
+  /* Design Tokens strictly calibrated to Vietnamese typography & screenshot */
+  --font-family: 'Be Vietnam Pro', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* Typography Scale Tokens (Standardized per Audit Specification) */
+  --font-size-page-title: 24px;
+  --font-size-section-heading: 18px;
+  --font-size-card-title: 15px;
+  --font-size-body: 14px;
+  --font-size-table: 13px;
+  --font-size-caption: 12px;
+  --font-size-button: 14px;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+
+  /* Sidebar Colors - Giao diện xanh dương chuẩn của hệ thống */
+  --bg-sidebar: #0284c7;
+  --bg-sidebar-gradient: linear-gradient(180deg, #0284c7 0%, #0369a1 60%, #075985 100%);
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.14);
+  --bg-sidebar-card: rgba(255, 255, 255, 0.12);
+  --sidebar-border: rgba(255, 255, 255, 0.15);
+  --sidebar-text: #e0f2fe;
+  --sidebar-text-active: #0369a1;
+  --sidebar-pill-active: #ffffff;
+
+  /* Body & Surface Colors */
+  --bg-body: #f4f7fc;            /* Soft pastel grayish-blue background */
+  --bg-card: #ffffff;
+  --border-card: #e5eaf2;
+  --border-light: #f1f5f9;
+
+  /* Text Colors */
+  --text-heading: #0f172a;
+  --text-body: #334155;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+
+  /* Accent Palette */
+  --primary-blue: #2563eb;
+  --purple-accent: #8b5cf6;
+  --purple-btn: #6366f1;
+  --green-accent: #10b981;
+  --orange-accent: #f97316;
+
+  /* Geometry & Shadows */
+  --radius-card: 16px;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+  --shadow-card-hover: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+/* ========================================================
+   DARK THEME TOKENS
+   ======================================================== */
+[data-theme='dark'] {
+  --bg-body: #0b1120;            /* Deep navy dark background */
+  --bg-card: #151e2e;            /* Elevated card dark surface */
+  --border-card: #223147;
+  --border-light: #1a2536;
+
+  /* Text Colors */
+  --text-heading: #f8fafc;
+  --text-body: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #64748b;
+
+  /* Shadows */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Dark mode specific surface adjustments */
+[data-theme='dark'] .app-header {
+  background-color: #0d1524;
+  border-bottom-color: #223147;
+}
+
+[data-theme='dark'] .app-header input {
+  background-color: #151e2e !important;
+  color: #f8fafc !important;
+  border-color: #223147 !important;
+}
+
+[data-theme='dark'] .recommendation-card {
+  background: linear-gradient(180deg, #151e2e 0%, #1a2333 100%);
+  border-color: #223147;
+}
+
+[data-theme='dark'] .ui-card[style*="linear-gradient"],
+[data-theme='dark'] .ui-card > div[style*="linear-gradient"] {
+  background: linear-gradient(135deg, #151e2e 0%, #1e293b 100%) !important;
+}
+
+[data-theme='dark'] div[style*="background-color: #ffffff"],
+[data-theme='dark'] div[style*="background-color: rgb(255, 255, 255)"] {
+  background-color: #1a2536 !important;
+  border-color: #2b3b52 !important;
+}
+
+[data-theme='dark'] [style*="color: #0f172a"],
+[data-theme='dark'] [style*="color: rgb(15, 23, 42)"] {
+  color: #f1f5f9 !important;
+}
+
+[data-theme='dark'] [style*="background-color: #f8fafc"],
+[data-theme='dark'] [style*="background-color: #f1f5f9"] {
+  background-color: #151e2e !important;
+  border-color: #253349 !important;
+}
+
+[data-theme='dark'] table thead tr {
+  background-color: #111a28 !important;
+  border-bottom-color: #253349 !important;
+}
+
+[data-theme='dark'] table thead tr th {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] table tbody tr {
+  border-bottom-color: #1f2b3e !important;
+}
+
+/* Reset & Global Smooth Transitions */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.15s ease;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-body);
+  color: var(--text-body);
+  line-height: var(--line-height-normal, 1.5);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+svg text {
+  font-family: var(--font-family) !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+
+/* Layout */
+.app-container {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+}
+
+.sidebar {
+  width: 260px;
+  background: var(--bg-sidebar-gradient);
+  color: var(--sidebar-text);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border-right: 1px solid var(--sidebar-border);
+  z-index: 40;
+  box-shadow: 2px 0 12px rgba(2, 132, 199, 0.15);
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow-x: hidden;
+}
+
+.sidebar.collapsed {
+  width: 76px;
+}
+
+.main-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: var(--bg-body);
+  transition: background-color 0.25s ease;
+}
+
+.app-header {
+  height: 68px;
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--border-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+/* ========================================================
+   SMOOTH VIEW & TAB TRANSITIONS
+   ======================================================== */
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.smooth-fade {
+  animation: viewFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.content-body {
+  padding: 24px 28px 48px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1600px;
+  width: 100%;
+}
+
+/* Card Styling with smooth elevation */
+.ui-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s ease, border-color 0.25s ease;
+  overflow: hidden;
+}
+
+.ui-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* Recommendation Card Gradient */
+.recommendation-card {
+  background: linear-gradient(180deg, #ffffff 0%, #faf8ff 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Responsive Grid */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 20px;
+}
+
+.col-12 { grid-column: span 12; }
+.col-8 { grid-column: span 8; }
+.col-7 { grid-column: span 7; }
+.col-6 { grid-column: span 6; }
+.col-5 { grid-column: span 5; }
+.col-4 { grid-column: span 4; }
+.col-3 { grid-column: span 3; }
+
+@media (max-width: 1280px) {
+  .col-8, .col-7, .col-6, .col-5, .col-4 { grid-column: span 12; }
+  .col-3 { grid-column: span 6; }
+}
+
+@media (max-width: 768px) {
+  .col-8, .col-7, .col-6, .col-5, .col-4, .col-3, .col-12 { grid-column: span 12; }
+  .app-header { padding: 0 16px; }
+  .content-body { padding: 16px; }
+}
+
+/* Scoped React-Grid-Layout & React-Resizable Handle Styling (P3 Hotfix BUG-P3-03) */
+.adaptive-rgl-grid .react-grid-item {
+  transition: all 200ms ease;
+  transition-property: left, top, width, height;
+}
+
+.adaptive-rgl-grid .react-grid-item.react-grid-placeholder {
+  background: rgba(37, 99, 235, 0.14);
+  border: 2px dashed #2563eb;
+  border-radius: var(--radius-card);
+  opacity: 0.9;
+}
+
+.adaptive-rgl-grid .react-grid-item > .react-resizable-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  bottom: 2px;
+  right: 2px;
+  cursor: se-resize;
+  z-index: 15;
+  background-image: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  border-bottom-right-radius: 10px;
+}
+
+.adaptive-rgl-grid .react-grid-item > .react-resizable-handle::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-right: 2.5px solid #2563eb;
+  border-bottom: 2.5px solid #2563eb;
+  border-bottom-right-radius: 2px;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.adaptive-rgl-grid .react-grid-item:hover > .react-resizable-handle::after {
+  opacity: 1;
+  transform: scale(1.1);
+}
