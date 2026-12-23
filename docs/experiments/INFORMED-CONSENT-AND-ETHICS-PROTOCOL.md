@@ -32,23 +32,23 @@ Nghiên cứu **AdaptiveDashboardResearch** tuân thủ đầy đủ 5 nguyên t
 
 ---
 
-## 3b. Chính sách Lưu trữ & Xóa Dữ liệu (Retention & Deletion Policy) — `DRAFT — PENDING GVHD APPROVAL`
+## 3b. Chính sách Lưu trữ & Xóa Dữ liệu (Retention & Deletion Policy) — `APPROVED BY GVHD (2026-12-23)`
 
-> **Trạng thái: DRAFT** — các mốc thời gian dưới đây là **đề xuất trình GVHD**, chưa có hiệu lực chính thức:
+> **Trạng thái: `APPROVED BY GVHD (2026-12-23)`** trên `PHASE-4.3-GVHD-DECISION-PACKAGE.md` v1.1:
 
 - **Lưu trữ trong thời gian nghiên cứu:** dữ liệu ẩn danh (`ParticipantCode`, không kèm định danh) được lưu trên PostgreSQL local + bản xuất CSV chỉ lưu trong thư mục `results/`/`data/` (đã git-ignore), chỉ phục vụ phân tích đã duyệt.
-- **Sau khi bảo vệ/nghiệm thu đề tài (mốc đề xuất):** `[GVHD quyết định mốc thời gian]` — ẩn danh hóa vĩnh viễn hoặc xóa toàn bộ dữ liệu thô theo quyết định GVHD.
+- **Sau khi bảo vệ/nghiệm thu đề tài:** Lưu trữ dữ liệu ẩn danh (`ParticipantCode`) trong **12 tháng sau ngày bảo vệ nghiệm thu** để phục vụ đối chiếu/công bố khoa học, sau đó xóa toàn bộ dữ liệu thô cấp bản ghi và chỉ giữ lại số liệu thống kê tổng hợp.
 - **Dữ liệu đã công bố:** chỉ công bố kết quả tổng hợp (descriptives/kiểm định), không công bố dữ liệu cá nhân ở mức bản ghi.
 - **Sự cố dữ liệu (data breach/nghi ngờ rò rỉ):** dừng thu thập → backup → đánh giá phạm vi → báo cáo GVHD theo quy trình 4C trong `PILOT-RUNBOOK.md`.
 
-## 3c. Quyền Truy cập Dữ liệu (Data Access Policy) — `DRAFT — PENDING GVHD APPROVAL`
+## 3c. Quyền Truy cập Dữ liệu (Data Access Policy) — `APPROVED BY GVHD (2026-12-23)`
 
-> **Trạng thái: DRAFT** — danh sách vai trò dưới đây là **đề xuất**, chờ GVHD xác nhận:
+> **Trạng thái: `APPROVED BY GVHD (2026-12-23)`** trên `PHASE-4.3-GVHD-DECISION-PACKAGE.md` v1.1:
 
 - **Nghiên cứu viên (chủ đề tài):** toàn quyền phân tích trên dữ liệu ẩn danh `PILOT`/`MAIN` (không có khóa định danh ↔ `ParticipantCode`).
-- **GVHD:** quyền xem báo cáo tổng hợp + dữ liệu ẩn danh khi cần nghiệm thu; `[GVHD quyết định phạm vi chi tiết]`.
+- **GVHD:** quyền xem báo cáo tổng hợp và dữ liệu ẩn danh phục vụ giám sát, kiểm tra và nghiệm thu đề tài.
 - **Người tham gia:** quyền xem dữ liệu của chính mình (qua `ParticipantCode`), quyền rút lui/opt-out bất kỳ lúc nào; không ai khác ngoài 2 nhóm trên được truy cập dữ liệu thô.
-- **Khóa định danh (họ tên ↔ ParticipantCode):** chỉ điều phối viên nắm giữ trong phiếu đăng ký tham gia (ngoài hệ thống), hủy sau khi kết thúc đợt thu thập — `[GVHD quyết định thời điểm hủy]`.
+- **Khóa định danh (họ tên ↔ ParticipantCode):** chỉ điều phối viên nắm giữ trong phiếu đăng ký tham gia (ngoài hệ thống), hủy **tối đa 30 ngày sau khi đóng đợt thu thập Main Study** và hoàn tất kiểm tra tính toàn vẹn dữ liệu.
 
 ---
 

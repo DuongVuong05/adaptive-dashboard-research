@@ -1,17 +1,21 @@
 # PHASE 3.6 – NHẬT KÝ THEO DÕI QUYẾT ĐỊNH CỦA GVHD (GVHD DECISION LOG)
 
+> **[SUPERSEDED — HỒ SƠ LỊCH SỬ (`PA1-B`)]**  
+> Tài liệu này được lưu giữ nguyên trạng làm **vết lịch sử của Phase 3.6 (08/12/2026)** và **ĐÃ ĐƯỢC THAY THẾ BỞI** [`docs/research/phase-4.3-evaluation-pipeline/PHASE-4.3-GVHD-DECISION-PACKAGE.md`](research/phase-4.3-evaluation-pipeline/PHASE-4.3-GVHD-DECISION-PACKAGE.md) (**v1.1**, cập nhật 23/12/2026) cùng bộ đặc tả chuẩn `docs/research/qd-specifications/QD-1..QD-5*.md`.  
+> **Lưu ý quan trọng cho GVHD:** Các phương án khuyến nghị cũ trong file lịch sử này (`DEC-02: 2A` 4/2/2 task, `DEC-03: 3A` 3 thứ tự Latin Square, `DEC-04: 4A` between-subjects) đã không còn khớp với kiến trúc Phase 4.2/4.3 (`4/4/4` task, 12 block tự động, within-subjects `D2_OFF`/`D2_ON`). **Vui lòng xem xét và ký duyệt trên bản canonical `PHASE-4.3-GVHD-DECISION-PACKAGE.md` (v1.1).**
+
 **Dự án:** AdaptiveDashboardResearch (`DuongVuong05/adaptive-dashboard-research`)  
 **Nguồn tham chiếu:** `docs/PHASE-3.5-GVHD-FINAL-DECISION-REQUEST.md`, `docs/PHASE-3.5-RESEARCH-ALIGNMENT-MATRIX.md`, `docs/PHASE-3.4-GVHD-DECISION-REQUEST.md`  
-**Cập nhật lần cuối:** 2026-12-08 (UTC+7)  
-**Quy tắc quản trị:** Mọi quyết định mặc định ở trạng thái **`PENDING`**. Tuyệt đối không tự đánh dấu `APPROVED` khi chưa có văn bản/xác nhận trực tiếp từ Giảng viên hướng dẫn (GVHD).
+**Cập nhật lần cuối:** 2026-12-23 (UTC+7)  
+**Quy tắc quản trị:** Mọi quyết định chỉ chuyển sang `APPROVED` khi có xác nhận trực tiếp từ Giảng viên hướng dẫn (GVHD). Ngày **23/12/2026**, GVHD đã phê duyệt trọn gói toàn bộ phương án khuyến nghị trên bản canonical **`PHASE-4.3-GVHD-DECISION-PACKAGE.md` (v1.1)** (các mục chi tiết bên dưới giữ nguyên nguyên văn lịch sử Phase 3.6 để đối chiếu; hiệu lực áp dụng tính theo bản canonical v1.1).
 
 ---
 
 ## 1. TỔNG QUAN TRẠNG THÁI
 
-| Tổng số quyết định | `PENDING` | `APPROVED` | `REJECTED` | Trạng thái chung |
+| Tổng số quyết định | `PENDING` | `APPROVED` *(trên bản canonical v1.1)* | `REJECTED` | Trạng thái chung |
 |---:|---:|---:|---:|---|
-| **6** | **6** | **0** | **0** | **`WAITING FOR GVHD`** |
+| **6** | **0** | **6** *(23/12/2026)* | **0** | **`APPROVED BY GVHD (VIA PACKAGE v1.1)`** |
 
 ---
 

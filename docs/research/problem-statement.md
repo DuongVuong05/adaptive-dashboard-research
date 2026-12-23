@@ -18,7 +18,7 @@ Do đó, việc chỉ cá nhân hóa dashboard dựa trên vai trò có thể ch
 
 ## 1.3. Định hướng giải quyết
 
-Nghiên cứu đề xuất cơ chế thích ứng dashboard dựa trên mô hình **Role-aware Hybrid Weighted Ranking (`A3`)** kết hợp biến thể suy giảm theo thời gian (**Recency-aware Decay**), khai thác đồng thời hai nhóm thông tin:
+Nghiên cứu đề xuất cơ chế thích ứng dashboard vận hành trực tuyến dựa trên mô hình **Role-aware Hybrid Weighted Ranking (`A3`)** (và cài đặt thêm biến thể suy giảm theo thời gian **Recency-aware Decay** half-life 7 ngày cho đánh giá so sánh offline ở RQ3), khai thác đồng thời hai nhóm thông tin:
 
 - **Vai trò người dùng (User Role — $R(u,w)$):** Xác định nhóm quyền truy cập (RBAC cứng) và độ ưu tiên tác vụ cơ bản cho người dùng mới (cold-start).
 - **Hành vi tương tác & Phản hồi (Implicit $I(u,w)$ & Explicit $E(u,w)$):** Ghi nhận tương tác ngầm định (xem có thời lượng, nhấp chuột, lọc dữ liệu, ghim, kéo thả, ẩn) và phản hồi tường minh (thích/không thích, đánh giá 1–5, chấp nhận/từ chối đề xuất), kết hợp theo công thức cơ sở $S(u,w) = 0.4R(u,w) + 0.4I(u,w) + 0.2E(u,w)$ với cơ chế xử lý trung tính khi thiếu phản hồi tường minh.
@@ -55,7 +55,7 @@ Trên cơ sở 14 công trình đã tổng quan trong `literature-review.md`:
 
 **Đóng góp thiết kế & hệ thống (đã triển khai, chưa khẳng định hiệu quả):**
 
-1. Mô hình xếp hạng **Role-aware Hybrid Weighted Ranking `A3`** ($0.4R + 0.4I + 0.2E$) kết hợp **Recency-aware Decay** (half-life 7 ngày), có cơ chế cold-start an toàn (giữ baseline `D1` tới khi đủ tín hiệu).
+1. Mô hình xếp hạng **Role-aware Hybrid Weighted Ranking `A3`** ($0.4R + 0.4I + 0.2E$) vận hành trực tuyến trên `D2` (kèm biến thể **Recency-aware Decay** half-life 7 ngày và các cấu hình cơ sở `A0–A2`, `POPULARITY` cho đánh giá offline ablation RQ3), có cơ chế cold-start an toàn (giữ baseline `D1` tới khi đủ tín hiệu).
 2. Khung **thích ứng có kiểm soát** tuân thủ RBAC: Preview → Accept/Reject → Undo, bảo vệ widget bắt buộc/ghim, khóa điều kiện thực nghiệm phía server.
 3. **Hệ thống thực nghiệm** ghi nhận telemetry đầy đủ theo điều kiện (`DashboardCondition`), consent-gated, chấm tác vụ phía server, xuất M10 không PII.
 

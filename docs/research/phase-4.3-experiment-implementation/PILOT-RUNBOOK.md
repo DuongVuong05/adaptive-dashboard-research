@@ -62,7 +62,8 @@ Dùng 1 tài khoản thử (hoặc chính tài khoản của bạn), đi đủ c
 
 - Đăng nhập bằng tài khoản **ADMIN** (email/password bootstrap trong `.env`: `ADMIN_EMAIL`/`ADMIN_PASSWORD`).
 - Vào menu **"Quản lý tài khoản"** (Sidebar → ADMIN) hoặc **"Quản lý người dùng (Import)"** để tạo tài khoản thật:
-  - Vai trò: `STUDENT` (hoặc `LECTURER` — nên **đồng nhất 1 vai trò** cho cả nhóm 5–8 người để counterbalance (RoleId, Phase) xoay đủ 12 block; nếu trộn vai trò, mỗi vai trò tự xoay riêng).
+  - Vai trò (khớp QD-4 `PA3-A`): tuyển **`LECTURER` và `STUDENT`** (đề xuất **3–4 Giảng viên + 3–4 Sinh viên** trong tổng 5–8 người Pilot định lượng). **Không đưa tài khoản vai trò `LEADERSHIP` chưa khóa điều kiện vào mẫu Pilot định lượng** do lỗ hổng `F3-08` (nếu có người dùng `LEADERSHIP` góp ý đề bài `LEA-T1..T4`, tổ chức riêng 1–2 buổi định tính `TASK_CLARITY_CHECK` và tách biệt hoàn toàn khỏi dữ liệu định lượng Pilot theo `E3-1`).
+  - Trước phiên Pilot đầu tiên: chạy kiểm tra read-only trên Live DB xác nhận đủ **12 tác vụ active (`4/4/4`)** (`QD4-08`).
   - Bắt buộc: email thật (hoặc email nội bộ nhận được OTP kích hoạt), trạng thái **ACTIVE**, email **đã xác thực**.
   - **Tuyệt đối không dùng demo accounts** (`*.demo`, `DTC*`, `SYN*`) — đã bị vô hiệu theo thiết kế, JWT sẽ từ chối (401).
 - Ghi lại ánh xạ: Họ tên ↔ tài khoản ↔ mã phiên sau khi họ bắt đầu (để theo dõi + đối chiếu CSV M10 không PII).
@@ -81,8 +82,10 @@ Hướng dẫn người tham gia (đọc kỹ trước khi bắt đầu):
 6. **D2_OFF:** mọi lời giải thích (explanation) sẽ **ẩn** — đây là thiết kế nghiên cứu (biến độc lập), **không phải lỗi**. Người tham gia vẫn dùng đề xuất bình thường.
 7. **D2_ON:** lời giải thích hiện đầy đủ.
 8. Sau khi hoàn tất điều kiện cuối cùng, phiên **tự chuyển COMPLETED**.
-9. **Lưu ý cho người tham gia:**
+9. **Ngay sau khi kết thúc phiên (Secondary GT — `2A`):** Điều phối viên phát phiếu giấy/Google Form đánh giá mức độ hữu ích của 6–7 widget thuộc vai trò (sắp xếp theo thứ tự bảng chữ cái, thang `0–2`, không hiển thị thứ hạng hay điểm số, điền đúng `ParticipantCode` và `ExperimentSessionCode`).
+10. **Lưu ý kiểm soát độ sạch cho người tham gia:**
    - Không tự đổi chế độ D0/D1/D2 bằng nút trên Header/Sidebar — đã bị khóa ("🔒 Chế độ do thực nghiệm kiểm soát").
+   - **Không mở ngăn kéo `InteractionDrawer` (Tab M5 Hồ sơ sở thích) trong điều kiện `D2_OFF`** — nếu phát hiện người tham gia mở xem điểm `R/I/E` trước khi nộp khảo sát `D2_OFF`, điều phối viên bắt buộc ghi nhận vào Attrition Log để loại phiên đó khỏi RQ4 (`E3-2`).
    - Không đóng trình duyệt giữa chừng; nếu gặp sự cố kỹ thuật, bấm **"Hủy phiên"** trong modal rồi tạo phiên mới (quy định: mỗi lúc chỉ 1 phiên IN_PROGRESS).
 
 ---
@@ -111,7 +114,7 @@ Hướng dẫn người tham gia (đọc kỹ trước khi bắt đầu):
 > **Nguồn:** `docs/PHASE-3.6-GVHD-DECISION-LOG.md` (DEC-05, trạng thái `PENDING GVHD`) + `PHASE-4.3-GVHD-DECISION-PACKAGE.md` (QD-4/DEC-05). **Không tự quyết định thay GVHD** — đây là bảng đối chiếu để điều phối viên báo cáo, GVHD là người chốt.
 
 1. **0 lỗi nghiêm trọng (P0)** trong suốt đợt Pilot (không mất dữ liệu, không sai điều kiện, không 500 hàng loạt).
-2. **100% phiên đủ 4 điều kiện** (`D0 → D1 → D2_OFF → D2_ON`) với phiên hợp lệ `COMPLETED` ≥ 90%.
+2. **Đạt tối thiểu `>= 5` phiên hợp lệ `COMPLETED` và tỷ lệ hoàn thành `>= 90%`** (trong nhóm không rút lui), **100% phiên hợp lệ đủ 4 điều kiện** (`D0 → D1 → D2_OFF → D2_ON`).
 3. **0 orphan / duplicate** trong CSV xuất (M10): mọi dòng `results`/`feedbacks` phải có session hợp lệ, không trùng lặp idempotency.
 4. **CSV sạch**: 3 file CSV (results / surveys / feedbacks) mở đúng Excel 16.0, không PII, có `ConditionSequenceIndex`.
 5. **Code freeze**: không đổi trọng số thuật toán (`AlgorithmVersion`), trọng số hành vi (QD-2/M-4) và giao thức điều kiện trong suốt Pilot.

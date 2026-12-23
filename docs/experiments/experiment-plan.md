@@ -1,6 +1,6 @@
 # Kế hoạch Thực nghiệm Khoa học (Experiment Plan — Đồng bộ Phase 4.3 / Stage 1–2)
 
-> **Trạng thái quản trị:** Phiên bản đồng bộ hoàn toàn với mã nguồn hiện tại (`Phase 4.3` + `Stage 1` + `Stage 2`). Các quyết định cốt lõi `QD-1..QD-5` vẫn tuân theo trạng thái phê duyệt tại `docs/research/phase-4.3-evaluation-pipeline/PHASE-4.3-GVHD-DECISION-PACKAGE.md`. Mọi giả thuyết `H1–H4` là **giả thuyết cần kiểm định**, tuyệt đối không phải kết luận có sẵn.
+> **Trạng thái quản trị:** Phiên bản đồng bộ hoàn toàn với mã nguồn hiện tại (`Phase 4.3` + `Stage 1–3`) và gói quyết định **`QD-1..QD-5` đã được GVHD phê duyệt ngày 23/12/2026** tại `docs/research/phase-4.3-evaluation-pipeline/PHASE-4.3-GVHD-DECISION-PACKAGE.md` (v1.1). Mọi giả thuyết `H1–H4` là **giả thuyết cần kiểm định**, tuyệt đối không phải kết luận có sẵn.
 
 ---
 
@@ -45,14 +45,13 @@ Backend khóa chặt `ExperimentSession.CurrentCondition` trên cả `DashboardC
   - Khi kết thúc làm quen, hệ thống thực hiện **Profile Freeze (`IsProfileFrozen = true`)** chuyển sang **`D2_EVALUATION`** để đo tác vụ ổn định mà không làm dịch chuyển bố cục giữa chừng.
 - **Bộ 12 tác vụ cân bằng (`4 / 4 / 4` theo 3 vai trò):** Chấm điểm chính xác phía server (`CorrectAnswer`, không tiết lộ đáp án đúng trong khi đo). Trong khi bấm giờ, `ExperimentModal` tự thu gọn thành **thanh tác vụ nổi ở góc dưới phải** không che Dashboard; `ClickCount` chỉ đếm tương tác thực trên widget (`CLICK`/`FILTER`/`SEARCH`), `DwellTimeMs` đo theo từng widget và chặn trần tối đa `300.000 ms` (5 phút).
 
-### 3b. Tiêu chuẩn Chọn Người tham gia (Participant Eligibility) — `PENDING GVHD`
+### 3b. Tiêu chuẩn Chọn Người tham gia (Participant Eligibility) — `APPROVED BY GVHD (2026-12-23)`
 
-> **Trạng thái: `PENDING GVHD APPROVAL`** — các tiêu chí dưới đây là **đề xuất trình GVHD**, chưa phải chính sách chính thức:
+> **Trạng thái: `APPROVED BY GVHD (2026-12-23)`** trên `PHASE-4.3-GVHD-DECISION-PACKAGE.md` v1.1:
 
-- **Pilot (5–8 người):** sinh viên/nghiên cứu viên có tài khoản email hợp lệ của trường; đồng ý tham gia (ký phiếu Informed Consent); không bắt buộc có kinh nghiệm với Dashboard đào tạo (cần đa dạng mức độ quen thuộc để ước lượng phương sai).
-- **Main (24–36 người):** cùng tiêu chí cơ bản; ưu tiên cân bằng theo vai trò (≈ 8–12 người/vai trò: Lãnh đạo / Giảng viên / Sinh viên) để đủ số phiên cho 12 block; không tuyển người tham gia từng tham gia Pilot.
-- **Tiêu chí loại trừ đề xuất:** người tham gia trực tiếp phát triển hệ thống; tài khoản `ADMIN`/demo; người không hoàn thành phiếu đồng thuận.
-- *(Chờ GVHD quyết định chính thức ngành học / năm học / mức bắt buộc trước khi tuyển.)*
+- **Pilot (5–8 người, chọn 6–8 người theo QD-4 `PA3-A`):** tuyển **3–4 Giảng viên (`LECTURER`) + 3–4 Sinh viên (`STUDENT`)** có tài khoản email hợp lệ của trường, tự nguyện ký phiếu Informed Consent. Do lỗ hổng kỹ thuật `F3-08` trên Live PILOT đóng băng (`LEADERSHIP` hiện miễn khóa điều kiện), không đưa tài khoản `LEADERSHIP` chưa khóa vào mẫu Pilot định lượng (`E3-1`); bổ sung 1–2 buổi kiểm tra độ rõ đề bài định tính (`TASK_CLARITY_CHECK`) cho `LEA-T1..T4` tách biệt khỏi dữ liệu Pilot.
+- **Main (24–36 người, chốt sau Power Analysis theo bội số 12):** cùng tiêu chí cơ bản; áp dụng `PA4-M1` tuyển cân bằng **3 vai trò** (`LEADERSHIP`/`LECTURER`/`STUDENT`, ≈ 8–12 người/vai trò) sau khi tách quyền coordinator khỏi `RoleCodes.Leadership` ở BƯỚC 5.6; không tuyển lại người đã tham gia Pilot.
+- **Tiêu chí loại trừ:** người tham gia trực tiếp phát triển hệ thống; tài khoản `ADMIN`/demo; người không hoàn thành phiếu đồng thuận.
 
 ### 3c. Các Đe dọa Hiệu lực (Threats to Validity)
 
@@ -61,6 +60,8 @@ Backend khóa chặt `ExperimentSession.CurrentCondition` trên cả `DashboardC
 | Internal validity | Hiệu ứng học tập/thứ tự giữa các điều kiện | 12 block counterbalanced (6 hoán vị × 2 thứ tự explanation), gán tự động phía server |
 | Internal validity | Khác biệt hồ sơ hành vi giữa `D2_OFF` và `D2_ON` | Profile Freeze (`IsProfileFrozen`) trước khi vào giai đoạn đánh giá |
 | Internal validity | Nhiễu do meta-UI / dwell time bất thường | Loại meta-UI khỏi `ImplicitScore`; trần dwell 300 s; `InteractionCount` do server tính |
+| Internal validity | Dư âm trí nhớ (carryover) ở 6 block `ON_FIRST` (`D2_ON → D2_OFF`) | Phân tầng `OFF_FIRST`/`ON_FIRST`, kiểm tra Sequence/Period (Hills-Armitage) và phân tích bổ trợ giai đoạn đầu `D2_OFF(OFF_FIRST)` vs `D2_ON(ON_FIRST)` theo QD-5 |
+| Construct validity | Thiếu impression telemetry trong Live PILOT & post-session carryover ở Secondary GT (`2A`) | Pilot chỉ dùng `AcceptanceRate_Proxy`/`PreviewRate_Proxy` (cấm so ngang Main), triển khai Impression Telemetry 10 trường trước Main; báo cáo minh bạch giới hạn Secondary GT |
 | Construct validity | `TrustScore` đo nhầm khái niệm | Tách `SatisfactionScore` (DEC-01/02); 3 thang độc lập SUS / Raw NASA-TLX / Trust |
 | Construct validity | Nhãn relevance vòng tròn (target leakage) | Ground Truth độc lập G-03 chấm mù bởi chuyên gia + anti-leakage fail-closed |
 | External validity | Dữ liệu nghiệp vụ mô phỏng, quy mô nhỏ | Công bố rõ tính thăm dò; Main Study 24–36 người theo power analysis sau Pilot |
@@ -85,7 +86,7 @@ Backend khóa chặt `ExperimentSession.CurrentCondition` trên cả `DashboardC
 ## 5. Đánh giá Offline, Ablation Study (`A0–A3`) & Ground Truth Độc lập (`G-03`)
 
 - **Cấm tuyệt đối rò rỉ nhãn vòng tròn (Target Leakage):** `ai-service/evaluation/data_cleaner.py` đã xóa bỏ hoàn toàn việc suy `GradedRelevance` từ `UserPreferences`, `Recommendations.Status` hay `IsPinned`.
-- **Ground Truth độc lập (`G-03`):** Sử dụng gán nhãn chuyên gia mù (76 cặp widget–tác vụ, thang 0–3, `AnnotationSource = EXPERT_RUBRIC_G03`), kiểm tra độ đồng thuận (Quadratic Weighted $\kappa$ / Krippendorff's $\alpha$) và **khóa mã băm SHA-256** trước khi chạy đánh giá (`ai-service/evaluation/ground_truth.py`).
+- **Ground Truth độc lập (`G-03` — `PA-3 v1.1`, `APPROVED BY GVHD 2026-12-23`):** Gồm 2 trục tách biệt (không gộp): (1) **Primary GT:** 2 chuyên gia độc lập chấm mù 76 cặp `(Role, Task, AllowedWidget)` theo **rubric 3 mức `{0, 1, 2}`** + người thứ 3 (`ADJUDICATOR_01`) hòa giải (`228 dòng`, `AnnotationSource = CONSENSUS_ADJUDICATED`, Quadratic Weighted $\kappa_w \ge 0.60$), đánh giá theo hướng `3A` với `primary_focus_task_mapping_v1.0.0.csv` lập trước khi xem ranking; (2) **Secondary GT (`2A`):** phiếu `(User, Widget)` thang `0–2` thu ngoài hệ thống ngay sau phiên. Khóa mã băm **SHA-256 tách riêng** trong `manifest.json` (`ai-service/evaluation/ground_truth.py`).
 - **Tách tập theo người dùng theo trục thời gian:** `split_interactions_by_user_chronological` đảm bảo không rò rỉ tương tác tương lai về quá khứ.
 - **Các biến thể so sánh:** `A0` (Role only), `A1` (Role + Implicit), `A2` (Role + Explicit), `A3` (Role + Implicit + Explicit), `RECENCY_AWARE` (half-life 7 ngày), `POPULARITY`.
 
