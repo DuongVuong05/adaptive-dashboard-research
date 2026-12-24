@@ -1,0 +1,85 @@
+{
+  "manifest_schema_version": "1.0.0",
+  "project": "AdaptiveDashboardResearch",
+  "ground_truth_policy": "QD-1 PA-3 v1.1 (Dual-Axis Clean Ground Truth — Strictly Unmerged)",
+  "gvhd_methodology_approval": {
+    "status": "APPROVED_BY_GVHD",
+    "approved_date": "2026-12-23",
+    "reference": "docs/research/qd-specifications/QD-1-GROUND-TRUTH-SPEC-PA3-v1.1.md"
+  },
+  "data_freeze_status": "TEMPLATE_NOT_FROZEN",
+  "notes": "Each snapshot carries an independent SHA-256 so freezing Primary GT or Secondary PILOT never invalidates Secondary MAIN. Replace PENDING_FREEZE with actual SHA-256 hex digest and rename/copy this file to data/ground_truth/manifest.json only upon freezing each dataset.",
+  "snapshots": {
+    "primary_gt": {
+      "axis": "PRIMARY_ROLE_TASK_WIDGET",
+      "file_path": "data/ground_truth/primary_role_task_widget_v1.0.0.csv",
+      "gt_version": "1.0.0",
+      "rubric_version": "PA3-v1.1-rubric-0-1-2",
+      "relevance_scale": [0, 1, 2],
+      "primary_binary_threshold": 2,
+      "sensitivity_binary_threshold": 1,
+      "dcg_gain_mode": "exponential",
+      "expected_row_count": 228,
+      "row_count": 0,
+      "annotators": ["EXPERT_01", "EXPERT_02"],
+      "adjudicator": "ADJUDICATOR_01",
+      "consensus_annotator_label": "ADJUDICATOR_CONSENSUS",
+      "consensus_annotation_source": "CONSENSUS_ADJUDICATED",
+      "irr_metrics": {
+        "exact_agreement_rate": null,
+        "quadratic_weighted_kappa": null,
+        "kappa_acceptance_threshold": 0.60,
+        "kappa_target_threshold": 0.70,
+        "disagreement_count_adjudicated": null
+      },
+      "frozen_at_utc": null,
+      "sha256": "PENDING_FREEZE",
+      "status": "NOT_FROZEN"
+    },
+    "primary_focus_task_mapping": {
+      "axis": "PRIMARY_3A_FOCUS_TASK_MAPPING",
+      "file_path": "data/ground_truth/primary_focus_task_mapping_v1.0.0.csv",
+      "gt_version": "1.0.0",
+      "rubric_version": "PA3-v1.1-direction-3A",
+      "rule": "PrimaryFocusTaskCode MUST be pre-specified independently before observing rankings; never inferred from LIKE/PIN/CLICK or algorithm inputs.",
+      "row_count": 0,
+      "n_primary_eligible": 0,
+      "n_primary_excluded": 0,
+      "frozen_at_utc": null,
+      "sha256": "PENDING_FREEZE",
+      "status": "NOT_FROZEN"
+    },
+    "secondary_gt_pilot": {
+      "axis": "SECONDARY_USER_WIDGET",
+      "experiment_phase": "PILOT",
+      "collection_method": "2A_EXTERNAL_BLINDED_POST_SESSION_FORM",
+      "file_path": "data/ground_truth/secondary_user_widget_pilot_v1.0.0.csv",
+      "gt_version": "1.0.0",
+      "rubric_version": "PA3-v1.1-rubric-0-1-2",
+      "relevance_scale": [0, 1, 2],
+      "annotation_source": "PARTICIPANT_POST_SESSION_2A",
+      "row_count": 0,
+      "participant_count": 0,
+      "never_merge_with_main": true,
+      "frozen_at_utc": null,
+      "sha256": "PENDING_FREEZE",
+      "status": "NOT_FROZEN"
+    },
+    "secondary_gt_main": {
+      "axis": "SECONDARY_USER_WIDGET",
+      "experiment_phase": "MAIN",
+      "collection_method": "2A_EXTERNAL_BLINDED_POST_SESSION_FORM",
+      "file_path": "data/ground_truth/secondary_user_widget_main_v1.0.0.csv",
+      "gt_version": "1.0.0",
+      "rubric_version": "PA3-v1.1-rubric-0-1-2",
+      "relevance_scale": [0, 1, 2],
+      "annotation_source": "PARTICIPANT_POST_SESSION_2A",
+      "row_count": 0,
+      "participant_count": 0,
+      "never_merge_with_pilot": true,
+      "frozen_at_utc": null,
+      "sha256": "PENDING_FREEZE",
+      "status": "NOT_FROZEN"
+    }
+  }
+}

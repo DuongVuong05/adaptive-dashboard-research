@@ -76,13 +76,13 @@
 | Mã | Hạng mục Pre-Pilot | Nguồn đối chiếu | Trạng thái hiện tại | Điều kiện GO |
 |---|---|---|---|---|
 | **PP-01** | GVHD ký duyệt `QD-1..QD-5`, Eligibility, Retention/Deletion (12 tháng lưu ẩn danh, 30 ngày hủy khóa định danh), ngưỡng Main (`θ_vis=0.50`, `θ_dur=1000ms`, `M-1` Top-4) | `PHASE-4.3-GVHD-DECISION-PACKAGE.md` v1.1 | **`APPROVED BY GVHD (2026-12-23)`** | Đã hoàn tất BƯỚC 2. |
-| **PP-02** | Backend 178/0/83 (3/3 DB sạch) & Python 31/31 pytest | `G1 §4`, `G2 §1.8` | **`PASS`** | Giữ Live PILOT đóng băng. |
+| **PP-02** | Backend `179/0/83` (gồm `BatchD_06`), Frontend build (`0` lỗi, gồm `P0-7`) & Python `31/31 pytest` | `G1 §4`, `G2 §1.8`, chạy hồi quy `2026-12-24` | **`PASS (2026-12-24)`** | Giữ Live PILOT đóng băng. |
 | **PP-03** | Backup Live DB (`live_db_pre_006_*`) + migrations `000–006` + `EXPERIMENT_ACTIVE_PHASE=PILOT` | `G1 §1.3–1.4`, `PILOT-RUNBOOK §0` | **`PASS`** | Giữ nguyên trạng (9 phiên legacy). |
-| **PP-04** | Xác minh read-only 12 tác vụ active (`LEA-T1..T4`, `T1..T4`, `STU-T1..T4`) trên Live DB | `QD4-08` | **`NEEDS VERIFICATION`** | `SELECT` read-only trước phiên đầu (BƯỚC 3). |
+| **PP-04** | Xác minh read-only 12 tác vụ active (`LEA-T1..T4`, `T1..T4`, `STU-T1..T4`) trên Live DB | `QD4-08` | **`PASS (2026-12-23, Read-Only Live DB)`** | Đã xác minh 12/12 active (`4/4/4`, 12/12 có variants), ma trận 76 cặp, 9 phiên legacy & Preflight `000–006` PASS. |
 | **PP-05** | E2E Smoke Checks API/Infra (8/13: #1–4, #6, #11, #13) | `G1 §6` | **`PASS`** | Đã hoàn tất G1. |
-| **PP-06** | **4 UI Smoke Checks thủ công** trên trình duyệt (#5, #7, #8–9, #10) + #12 telemetry flow | `G1 §6 (T2)`, `BƯỚC 0.1` | **`NOT EXECUTED`** | Chạy tay 1 vòng đầy đủ & ghi báo cáo. |
-| **PP-07** | Tải & mở trực tiếp 2 M10 CSV (`results`, `surveys`) bằng **Microsoft Excel** (BOM UTF-8, `ConditionSequenceIndex`, 0 PII) | `VAL-20`, `BƯỚC 0.2` | **`NOT EXECUTED`** | Mở sạch tiếng Việt trên Excel, 0 PII. |
-| **PP-08** | Cập nhật `PILOT-RUNBOOK.md` (phiếu `2A` + cấm mở Tab M5 trong `D2_OFF`) & chuẩn bị bản in Consent + phiếu `2A` | `QD5-09`, `QD-1 (2A)`, `QD-3 (E3-2)` | **`PENDING`** | Hoàn tất trước phiên Pilot đầu tiên (BƯỚC 3). |
+| **PP-06** | **4 UI Smoke Checks thủ công** trên trình duyệt (#5, #7, #8–9, #10) + #12 telemetry flow | Phiên `12e966e8` (`SUBJ_9FEB1C49`), `2026-12-24` | **`PASS (2026-12-24)`** | Đã xác minh đủ `#5,#7,#8,#9,#10,#12` + DB (`16/16` tasks, `4/4` surveys, `59` interactions, `91` recs). |
+| **PP-07** | Tải & mở trực tiếp 2 M10 CSV (`results`, `surveys`) bằng **Microsoft Excel** (BOM UTF-8, `ConditionSequenceIndex`, 0 PII) | Ảnh mở trực tiếp trên Excel (`2026-12-24`) | **`PASS (2026-12-24)`** | Đủ 16 dòng `results` + 4 dòng `surveys`, `ConditionSequenceIndex 1..4`, **0 cột PII**. |
+| **PP-08** | Cập nhật `PILOT-RUNBOOK.md` (phiếu `2A` + cấm mở Tab M5 trong `D2_OFF`) & chuẩn bị bản in Consent + phiếu `2A` + bộ chấm mù 76 cặp | `QD5-09`, `QD-1 (2A)`, `QD-3 (E3-2)` | **`READY (PENDING PRINT / GOOGLE FORM COPY)`** | Đã tạo đủ 3 biểu mẫu tại `docs/experiments/forms/` & 6 template tại `data/ground_truth/`; còn bước in phiếu / dựng Google Form trước phiên đầu. |
 | **PP-09** | Tạo 5–8 tài khoản thật `PILOT_*` (`3–4 LECTURER` + `3–4 STUDENT`, không dùng demo, không đưa `LEADERSHIP` vào mẫu định lượng; tách 1–2 buổi định tính `LEA-T1..T4`) | `QD-4 (PA3-A)`, `PILOT-RUNBOOK §1` | **`NOT EXECUTED`** | Tạo sau khi GVHD ký (BƯỚC 3). |
 | **PP-10** | Tiêu chí thoát Pilot (Exit Criteria): `0 lỗi P0`, `>= 5 phiên COMPLETED` & `>= 90%` đủ 4 điều kiện, `0 orphan/duplicate`, CSV sạch mở Excel, giữ code freeze | `PILOT-RUNBOOK §4B`, `QD5-10` | **`APPROVED BY GVHD (2026-12-23)`** | Đối chiếu đánh giá cuối BƯỚC 4. |
 

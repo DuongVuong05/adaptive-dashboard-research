@@ -65,6 +65,7 @@ Dùng 1 tài khoản thử (hoặc chính tài khoản của bạn), đi đủ c
   - Vai trò (khớp QD-4 `PA3-A`): tuyển **`LECTURER` và `STUDENT`** (đề xuất **3–4 Giảng viên + 3–4 Sinh viên** trong tổng 5–8 người Pilot định lượng). **Không đưa tài khoản vai trò `LEADERSHIP` chưa khóa điều kiện vào mẫu Pilot định lượng** do lỗ hổng `F3-08` (nếu có người dùng `LEADERSHIP` góp ý đề bài `LEA-T1..T4`, tổ chức riêng 1–2 buổi định tính `TASK_CLARITY_CHECK` và tách biệt hoàn toàn khỏi dữ liệu định lượng Pilot theo `E3-1`).
   - Trước phiên Pilot đầu tiên: chạy kiểm tra read-only trên Live DB xác nhận đủ **12 tác vụ active (`4/4/4`)** (`QD4-08`).
   - Bắt buộc: email thật (hoặc email nội bộ nhận được OTP kích hoạt), trạng thái **ACTIVE**, email **đã xác thực**.
+  - **Bắt buộc cấp dữ liệu học vụ thực nghiệm (`P0-6`):** Sau khi tạo tài khoản `LECTURER` hoặc `STUDENT`, bấm ngay nút **`Cấp dữ liệu TN`** trên dòng tài khoản đó trong màn hình **`Quản lý tài khoản`** (gọi idempotent `POST /api/experiments/admin/provision-participant-data`) để cấp đủ 5 học phần, bài tập, lịch dạy/điểm mẫu chuẩn; nếu không bấm nút này, Dashboard người tham gia sẽ trống `0 học phần`.
   - **Tuyệt đối không dùng demo accounts** (`*.demo`, `DTC*`, `SYN*`) — đã bị vô hiệu theo thiết kế, JWT sẽ từ chối (401).
 - Ghi lại ánh xạ: Họ tên ↔ tài khoản ↔ mã phiên sau khi họ bắt đầu (để theo dõi + đối chiếu CSV M10 không PII).
 
