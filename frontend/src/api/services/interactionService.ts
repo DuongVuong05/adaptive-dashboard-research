@@ -12,7 +12,14 @@ export const interactionService = {
       try {
         return await apiClient.post<LogInteractionResponseDto>('/interactions/events', event);
       } catch (err) {
-        console.warn('[interactionService] Backend /interactions/events endpoint unavailable, event recorded locally', err);
+        // ĐỢT A (A3): KHÔNG trả success giả khi backend ghi nhận thất bại — trả success=false
+        // để phía gọi có thể retry và cảnh báo mất đồng bộ thay vì nuốt im lặng.
+        console.warn('[interactionService] Backend /interactions/events ghi nhận thất bại', err);
+        return {
+          success: false,
+          receivedAt: new Date().toISOString(),
+          recordedCount: 0
+        };
       }
     }
 
@@ -28,7 +35,12 @@ export const interactionService = {
       try {
         return await apiClient.post<LogInteractionResponseDto>('/interactions/batch', batch);
       } catch (err) {
-        console.warn('[interactionService] Backend /interactions/batch unavailable', err);
+        console.warn('[interactionService] Backend /interactions/batch ghi nhận thất bại', err);
+        return {
+          success: false,
+          receivedAt: new Date().toISOString(),
+          recordedCount: 0
+        };
       }
     }
 

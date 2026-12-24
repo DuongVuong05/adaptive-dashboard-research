@@ -920,10 +920,17 @@ public class AuthController : ControllerBase
         user.ResearchConsentAt = DateTimeOffset.UtcNow;
         user.UpdatedAt = DateTimeOffset.UtcNow;
 
-        var subjectMapping = await _db.ExperimentSubjectMappings.FirstOrDefaultAsync(m => m.UserId == userId, ct);
-        if (subjectMapping != null)
+        // ĐỢT A (A1): opt-out (Consent == false) chỉ ghi trên User.ResearchConsent — KHÔNG ghi
+        // subjectMapping.ConsentVerified = false (vi phạm CK_ExperimentSubjectMappings_Consent
+        // "ConsentVerified" = true → 23514 → HTTP 500). Mapping lịch sử được giữ nguyên để bảo
+        // toàn FK của các phiên đã có; Tracking Gate đọc user.ResearchConsent làm nguồn sự thật.
+        if (request.Consent)
         {
-            subjectMapping.ConsentVerified = request.Consent;
+            var subjectMapping = await _db.ExperimentSubjectMappings.FirstOrDefaultAsync(m => m.UserId == userId, ct);
+            if (subjectMapping != null)
+            {
+                subjectMapping.ConsentVerified = true;
+            }
         }
 
         await _db.SaveChangesAsync(ct);

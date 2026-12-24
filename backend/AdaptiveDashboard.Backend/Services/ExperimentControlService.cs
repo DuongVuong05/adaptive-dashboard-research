@@ -27,20 +27,20 @@ public static class ExperimentControlService
     /// </summary>
     public static readonly IReadOnlyList<BalancedBlockDefinition> AllBalancedBlocks =
     [
-        // Block 0..5: OFF_FIRST (D2_OFF -> D2_ON)
+        // ĐỢT A (A7): xen kẽ từng cặp OFF_FIRST / ON_FIRST cho từng hoán vị cơ sở để
+        // với cỡ mẫu nhỏ (Pilot N = 6..8) đã cân bằng 3–4 OFF_FIRST và 3–4 ON_FIRST,
+        // đồng thời vẫn phủ đủ 12/12 block khi N = 12, 24, 36 (6 hoán vị × 2 thứ tự).
         new(0,  "D0->D1->D2", D2ExplanationOrders.OffFirst, "D0->D1->D2_OFF->D2_ON", ExperimentConditions.D0),
-        new(1,  "D0->D2->D1", D2ExplanationOrders.OffFirst, "D0->D2_OFF->D2_ON->D1", ExperimentConditions.D0),
-        new(2,  "D1->D0->D2", D2ExplanationOrders.OffFirst, "D1->D0->D2_OFF->D2_ON", ExperimentConditions.D1),
-        new(3,  "D1->D2->D0", D2ExplanationOrders.OffFirst, "D1->D2_OFF->D2_ON->D0", ExperimentConditions.D1),
-        new(4,  "D2->D0->D1", D2ExplanationOrders.OffFirst, "D2_OFF->D2_ON->D0->D1", ExperimentConditions.D2Off),
-        new(5,  "D2->D1->D0", D2ExplanationOrders.OffFirst, "D2_OFF->D2_ON->D1->D0", ExperimentConditions.D2Off),
-
-        // Block 6..11: ON_FIRST (D2_ON -> D2_OFF)
-        new(6,  "D0->D1->D2", D2ExplanationOrders.OnFirst,  "D0->D1->D2_ON->D2_OFF", ExperimentConditions.D0),
-        new(7,  "D0->D2->D1", D2ExplanationOrders.OnFirst,  "D0->D2_ON->D2_OFF->D1", ExperimentConditions.D0),
-        new(8,  "D1->D0->D2", D2ExplanationOrders.OnFirst,  "D1->D0->D2_ON->D2_OFF", ExperimentConditions.D1),
-        new(9,  "D1->D2->D0", D2ExplanationOrders.OnFirst,  "D1->D2_ON->D2_OFF->D0", ExperimentConditions.D1),
-        new(10, "D2->D0->D1", D2ExplanationOrders.OnFirst,  "D2_ON->D2_OFF->D0->D1", ExperimentConditions.D2On),
+        new(1,  "D0->D1->D2", D2ExplanationOrders.OnFirst,  "D0->D1->D2_ON->D2_OFF", ExperimentConditions.D0),
+        new(2,  "D0->D2->D1", D2ExplanationOrders.OffFirst, "D0->D2_OFF->D2_ON->D1", ExperimentConditions.D0),
+        new(3,  "D0->D2->D1", D2ExplanationOrders.OnFirst,  "D0->D2_ON->D2_OFF->D1", ExperimentConditions.D0),
+        new(4,  "D1->D0->D2", D2ExplanationOrders.OffFirst, "D1->D0->D2_OFF->D2_ON", ExperimentConditions.D1),
+        new(5,  "D1->D0->D2", D2ExplanationOrders.OnFirst,  "D1->D0->D2_ON->D2_OFF", ExperimentConditions.D1),
+        new(6,  "D1->D2->D0", D2ExplanationOrders.OffFirst, "D1->D2_OFF->D2_ON->D0", ExperimentConditions.D1),
+        new(7,  "D1->D2->D0", D2ExplanationOrders.OnFirst,  "D1->D2_ON->D2_OFF->D0", ExperimentConditions.D1),
+        new(8,  "D2->D0->D1", D2ExplanationOrders.OffFirst, "D2_OFF->D2_ON->D0->D1", ExperimentConditions.D2Off),
+        new(9,  "D2->D0->D1", D2ExplanationOrders.OnFirst,  "D2_ON->D2_OFF->D0->D1", ExperimentConditions.D2On),
+        new(10, "D2->D1->D0", D2ExplanationOrders.OffFirst, "D2_OFF->D2_ON->D1->D0", ExperimentConditions.D2Off),
         new(11, "D2->D1->D0", D2ExplanationOrders.OnFirst,  "D2_ON->D2_OFF->D1->D0", ExperimentConditions.D2On),
     ];
 

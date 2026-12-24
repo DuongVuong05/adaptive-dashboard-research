@@ -210,34 +210,36 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   const [isExporting, setIsExporting] = useState(false);
 
   // P7.2 Survey form state
+  // ĐỢT A (A2): khởi tạo "chưa trả lời" (null) cho toàn bộ 21 mục — không có giá trị mặc định
+  // ảo; người tham gia buộc phải trả lời đủ 21/21 mới được gửi khảo sát.
   const [susAnswers, setSusAnswers] = useState<SusAnswersDto>({
-    q1: 4,
-    q2: 2,
-    q3: 4,
-    q4: 2,
-    q5: 4,
-    q6: 2,
-    q7: 4,
-    q8: 2,
-    q9: 4,
-    q10: 2
+    q1: null,
+    q2: null,
+    q3: null,
+    q4: null,
+    q5: null,
+    q6: null,
+    q7: null,
+    q8: null,
+    q9: null,
+    q10: null
   });
 
   const [nasaAnswers, setNasaAnswers] = useState<NasaTlxAnswersDto>({
-    mentalDemand: 30,
-    physicalDemand: 20,
-    temporalDemand: 25,
-    performance: 20,
-    effort: 25,
-    frustration: 15
+    mentalDemand: null,
+    physicalDemand: null,
+    temporalDemand: null,
+    performance: null,
+    effort: null,
+    frustration: null
   });
 
   const [trustAnswers, setTrustAnswers] = useState<TrustAnswersDto>({
-    q1: 4,
-    q2: 5,
-    q3: 5,
-    q4: 5,
-    q5: 4
+    q1: null,
+    q2: null,
+    q3: null,
+    q4: null,
+    q5: null
   });
 
   const [generalComment, setGeneralComment] = useState<string>('');
@@ -245,6 +247,21 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   const [isSubmittingSurvey, setIsSubmittingSurvey] = useState<boolean>(false);
   const [surveyError, setSurveyError] = useState<string | null>(null);
   const [surveySuccessMsg, setSurveySuccessMsg] = useState<string | null>(null);
+
+  // ĐỢT A (A2): đưa toàn bộ khảo sát về trạng thái "chưa trả lời" (dùng khi mở điều kiện mới).
+  const resetSurveyAnswers = () => {
+    setSusAnswers({ q1: null, q2: null, q3: null, q4: null, q5: null, q6: null, q7: null, q8: null, q9: null, q10: null });
+    setNasaAnswers({
+      mentalDemand: null,
+      physicalDemand: null,
+      temporalDemand: null,
+      performance: null,
+      effort: null,
+      frustration: null
+    });
+    setTrustAnswers({ q1: null, q2: null, q3: null, q4: null, q5: null });
+    setGeneralComment('');
+  };
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -439,6 +456,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   }, [isRunning, elapsedMs]);
 
   // Live preview of standard SUS (0..100), Raw NASA-TLX (0..100), and Trust Score (1..5)
+  // ĐỢT A (A2): chỉ tính/hiển thị điểm khi phần tương ứng đã trả lời ĐỦ — nếu chưa đủ thì null.
   const previewScores = useMemo(() => {
     const susVals = [
       susAnswers.q1,
@@ -452,11 +470,14 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       susAnswers.q9,
       susAnswers.q10
     ];
+    const susComplete = susVals.every(v => v !== null);
     let susContrib = 0;
     susVals.forEach((v, idx) => {
-      susContrib += (idx + 1) % 2 === 1 ? v - 1 : 5 - v;
+      if (v !== null) {
+        susContrib += (idx + 1) % 2 === 1 ? v - 1 : 5 - v;
+      }
     });
-    const susScore = Math.round(susContrib * 2.5 * 100) / 100;
+    const susScore = susComplete ? Math.round(susContrib * 2.5 * 100) / 100 : null;
 
     const nasaVals = [
       nasaAnswers.mentalDemand,
@@ -466,7 +487,10 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       nasaAnswers.effort,
       nasaAnswers.frustration
     ];
-    const nasaTlxScore = Math.round((nasaVals.reduce((a, b) => a + b, 0) / 6.0) * 100) / 100;
+    const nasaComplete = nasaVals.every(v => v !== null);
+    const nasaTlxScore = nasaComplete
+      ? Math.round((nasaVals.reduce((a, b) => (a ?? 0) + (b ?? 0), 0) / 6.0) * 100) / 100
+      : null;
 
     const trustVals = [
       trustAnswers.q1,
@@ -475,10 +499,40 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       trustAnswers.q4,
       trustAnswers.q5
     ];
-    const trustScore = Math.round((trustVals.reduce((a, b) => a + b, 0) / 5.0) * 100) / 100;
+    const trustComplete = trustVals.every(v => v !== null);
+    const trustScore = trustComplete
+      ? Math.round((trustVals.reduce((a, b) => (a ?? 0) + (b ?? 0), 0) / 5.0) * 100) / 100
+      : null;
 
-    return { susScore, nasaTlxScore, trustScore };
+    return {
+      susScore,
+      nasaTlxScore,
+      trustScore,
+      susAnsweredCount: susVals.filter(v => v !== null).length,
+      nasaAnsweredCount: nasaVals.filter(v => v !== null).length,
+      trustAnsweredCount: trustVals.filter(v => v !== null).length,
+      susComplete,
+      nasaComplete,
+      trustComplete
+    };
   }, [susAnswers, nasaAnswers, trustAnswers]);
+
+  // ĐỢT A (A2): chặn gửi khi chưa trả lời đủ 21/21 mục + liệt kê mục còn thiếu.
+  const isSurveyComplete =
+    previewScores.susComplete && previewScores.nasaComplete && previewScores.trustComplete;
+  const surveyMissingItems = useMemo(() => {
+    const missing: string[] = [];
+    if (!previewScores.susComplete) {
+      missing.push(`SUS (còn ${10 - previewScores.susAnsweredCount}/10 câu)`);
+    }
+    if (!previewScores.nasaComplete) {
+      missing.push(`NASA-TLX (còn ${6 - previewScores.nasaAnsweredCount}/6 thang)`);
+    }
+    if (!previewScores.trustComplete) {
+      missing.push(`Trust Score (còn ${5 - previewScores.trustAnsweredCount}/5 câu)`);
+    }
+    return missing;
+  }, [previewScores]);
 
   // Phase 1.3 Fix (P0-7): MUST be declared before `if (!isOpen) return null;` to obey React Rules of Hooks
   // (avoids React Error #310 white-screen crash when toggling `isOpen` false -> true).
@@ -487,8 +541,15 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       return;
     }
 
-    const handleDashboardInteraction = () => {
-      setClickCount(c => c + 1);
+    // ĐỢT A (A4): chỉ đếm các hành động khai thác dữ liệu thật theo DEC-02
+    // (CLICK / FILTER / SEARCH) — bỏ qua PIN/HIDE/MOVE/RESIZE để clickCount phản ánh
+    // đúng chi phí thao tác của tác vụ.
+    const handleDashboardInteraction = (event: Event) => {
+      const detail = (event as CustomEvent<{ actionType?: string; widgetCode?: string }>)?.detail;
+      const actionType = String(detail?.actionType ?? '').toUpperCase();
+      if (actionType === 'CLICK' || actionType === 'FILTER' || actionType === 'SEARCH') {
+        setClickCount(c => c + 1);
+      }
     };
 
     window.addEventListener('experiment:dashboard-interaction', handleDashboardInteraction);
@@ -549,6 +610,10 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       setSubmittedSurveyDetail(null);
       setIsConfirmingSubmit(false);
       setActiveExperimentTaskId(null);
+      // ĐỢT A (A2): reset toàn bộ 21 mục khảo sát về "chưa trả lời" cho điều kiện mới.
+      resetSurveyAnswers();
+      // ĐỢT A (A5): về tab TASKS để người tham gia không đứng nhầm ở tab Khảo sát.
+      setActiveTab('TASKS');
       setSurveySuccessMsg(`Đã chuyển sang điều kiện kế tiếp: ${nextCond}.`);
     } catch (err: unknown) {
       setSurveyError(err instanceof Error ? err.message : 'Chưa thể chuyển sang điều kiện kế tiếp.');
@@ -578,6 +643,10 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       setSelectedCondition(assignedCond);
       setDashboardMode(newSess.layoutMode || toLayoutDashboardMode(assignedCond));
       setSubmittedSurveyDetail(null);
+      // ĐỢT A (A2): khảo sát của phiên mới bắt đầu ở trạng thái "chưa trả lời".
+      resetSurveyAnswers();
+      // ĐỢT A (A5): bắt đầu phiên mới ở tab TASKS.
+      setActiveTab('TASKS');
       setIsConfirmingSubmit(false);
       setActiveTask(null);
       setActiveExperimentTaskId(null);
@@ -676,6 +745,13 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
 
   const handleSubmitSurvey = async () => {
     if (!sessionId || isSessionAborted || isSelectedConditionSurveySubmitted) return;
+    // ĐỢT A (A2): chặn cứng việc gửi khảo sát chưa trả lời đủ 21/21 mục.
+    if (!isSurveyComplete) {
+      setSurveyError(
+        `Chưa trả lời đủ khảo sát: ${surveyMissingItems.join(' • ')}. Vui lòng hoàn thành trước khi gửi.`
+      );
+      return;
+    }
 
     setIsSubmittingSurvey(true);
     setSurveyError(null);
@@ -1815,9 +1891,20 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
                       </span>
                     </div>
                     <div style={{ display: 'flex', gap: '12px', fontSize: '12px', fontWeight: 800 }}>
-                      <span style={{ color: '#2563eb' }}>SUS: {previewScores.susScore}/100</span>
-                      <span style={{ color: '#7c3aed' }}>NASA-TLX: {previewScores.nasaTlxScore}/100</span>
-                      <span style={{ color: '#059669' }}>Trust: {previewScores.trustScore}/5.0</span>
+                      <span style={{ color: '#2563eb' }}>
+                        SUS: {previewScores.susAnsweredCount}/10
+                      </span>
+                      <span style={{ color: '#7c3aed' }}>
+                        NASA-TLX: {previewScores.nasaAnsweredCount}/6
+                      </span>
+                      <span style={{ color: '#059669' }}>
+                        Trust: {previewScores.trustAnsweredCount}/5
+                      </span>
+                      <span style={{ color: '#334155' }}>
+                        {isSurveyComplete
+                          ? `SUS ${previewScores.susScore}/100 • NASA-TLX ${previewScores.nasaTlxScore}/100 • Trust ${previewScores.trustScore}/5.0`
+                          : 'Điểm chỉ hiển thị khi trả lời đủ 21/21 mục'}
+                      </span>
                     </div>
                   </div>
 
@@ -1937,11 +2024,11 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
                                   fontWeight: 800,
                                   padding: '2px 8px',
                                   borderRadius: '9999px',
-                                  backgroundColor: '#ede9fe',
-                                  color: '#6d28d9'
+                                  backgroundColor: val === null ? '#f1f5f9' : '#ede9fe',
+                                  color: val === null ? '#64748b' : '#6d28d9'
                                 }}
                               >
-                                {val} / 100
+                                {val === null ? 'Chưa chọn' : `${val} / 100`}
                               </span>
                             </div>
                             <span style={{ fontSize: '11.5px', color: '#475569', lineHeight: 1.35 }}>{dim.subtitle}</span>
@@ -1950,7 +2037,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
                               min={0}
                               max={100}
                               step={5}
-                              value={val}
+                              value={val ?? 0}
                               onChange={e =>
                                 setNasaAnswers(prev => ({
                                   ...prev,
@@ -2063,20 +2150,43 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
 
                   {/* Xác nhận trước khi gửi (Confirmation Step) */}
                   {!isConfirmingSubmit ? (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+                      {!isSurveyComplete && !isSelectedConditionSurveySubmitted && (
+                        <div
+                          style={{
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            backgroundColor: '#fef2f2',
+                            border: '1px solid #fecaca',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            color: '#b91c1c',
+                            alignSelf: 'stretch'
+                          }}
+                        >
+                          ⚠️ Chưa thể gửi khảo sát — vui lòng trả lời đầy đủ các phần còn thiếu: {surveyMissingItems.join(' • ')}.
+                        </div>
+                      )}
                       <button
                         type="button"
-                        disabled={isSessionAborted || isSelectedConditionSurveySubmitted}
+                        disabled={isSessionAborted || isSelectedConditionSurveySubmitted || !isSurveyComplete}
+                        title={
+                          isSelectedConditionSurveySubmitted
+                            ? 'Đã gửi khảo sát cho điều kiện này.'
+                            : !isSurveyComplete
+                            ? `Chưa trả lời đủ: ${surveyMissingItems.join(', ')}`
+                            : undefined
+                        }
                         onClick={() => setIsConfirmingSubmit(true)}
                         style={{
                           padding: '10px 20px',
                           borderRadius: '10px',
-                          backgroundColor: isSessionAborted || isSelectedConditionSurveySubmitted ? '#94a3b8' : '#7c3aed',
+                          backgroundColor: isSessionAborted || isSelectedConditionSurveySubmitted || !isSurveyComplete ? '#94a3b8' : '#7c3aed',
                           color: '#ffffff',
                           border: 'none',
                           fontSize: '13px',
                           fontWeight: 800,
-                          cursor: isSessionAborted || isSelectedConditionSurveySubmitted ? 'not-allowed' : 'pointer'
+                          cursor: isSessionAborted || isSelectedConditionSurveySubmitted || !isSurveyComplete ? 'not-allowed' : 'pointer'
                         }}
                       >
                         Kiểm tra & Xác nhận Gửi Khảo sát ({selectedCondition}) →

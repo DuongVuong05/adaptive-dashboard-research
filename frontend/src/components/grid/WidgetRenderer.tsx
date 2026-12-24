@@ -466,7 +466,11 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
             schedules.map((sch, idx) => (
               <div
                 key={sch.scheduleId}
-                onClick={() => logInteraction('CLICK', widgetCode, { courseCode: sch.courseCode, day: sch.dayOfWeekCode })}
+                onClick={e => {
+                  // ĐỢT A (A4): tránh đếm trùng với CLICK tổng quát trên card widget.
+                  e.stopPropagation();
+                  logInteraction('CLICK', widgetCode, { courseCode: sch.courseCode, day: sch.dayOfWeekCode });
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -1038,7 +1042,11 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
               {displayTasks.map(task => (
                 <div
                   key={task.id}
-                  onClick={() => logInteraction('CLICK', 'W15', { taskId: task.id })}
+                  onClick={e => {
+                    // ĐỢT A (A4): tránh đếm trùng với CLICK tổng quát trên card widget.
+                    e.stopPropagation();
+                    logInteraction('CLICK', 'W15', { taskId: task.id });
+                  }}
                   style={{
                     padding: '9px 12px',
                     borderRadius: '10px',

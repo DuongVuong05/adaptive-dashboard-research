@@ -17,6 +17,14 @@ import { useDashboard } from '../../context/DashboardContext';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardMode } from '../../types';
 
+// ĐỢT A (A6): các menu phụ hiển thị dữ liệu mock (RoleSubView) bị khóa khi đang có phiên
+// thực nghiệm — người tham gia chỉ thao tác trên màn hình Tổng quan.
+const EXPERIMENT_LOCKED_MENUS: Record<string, string[]> = {
+  LEADERSHIP: ['Thống kê đào tạo', 'Quản lý khoa/lớp', 'Báo cáo'],
+  LECTURER: ['Khóa học', 'Sinh viên', 'Thống kê', 'Báo cáo'],
+  STUDENT: ['Lớp học', 'Điểm số', 'Tài liệu']
+};
+
 export const Sidebar: React.FC = () => {
   const {
     currentRole,
@@ -28,7 +36,8 @@ export const Sidebar: React.FC = () => {
     logInteraction,
     isSidebarCollapsed,
     activeMenu,
-    setActiveMenu
+    setActiveMenu,
+    hasActiveExperimentSession
   } = useDashboard();
 
   const { user: authUser, logout } = useAuth();
@@ -73,7 +82,7 @@ export const Sidebar: React.FC = () => {
     // session is active — only the server-assigned current condition is allowed.
     const applied = requestDashboardMode(mode);
     if (applied) {
-      logInteraction('CLICK', 'DASHBOARD_MODE_SWITCHER', { targetMode: mode });
+      logInteraction('CLICK', 'DASHBOARD_MODE_SWITCHER', { targetMode: mode, isMetaAction: true });
     }
   };
 
@@ -199,14 +208,27 @@ export const Sidebar: React.FC = () => {
         {menuItems.map((item, idx) => {
           const Icon = item.icon;
           const isActive = activeMenu === item.label;
+          // ĐỢT A (A6): khóa các menu phụ hiển thị dữ liệu mock (RoleSubView) khi đang có phiên
+          // thực nghiệm — người tham gia chỉ thao tác trên màn hình Tổng quan.
+          const isLocked =
+            hasActiveExperimentSession &&
+            (EXPERIMENT_LOCKED_MENUS[currentRole] ?? []).includes(item.label);
           return (
             <button
               key={idx}
+              disabled={isLocked}
               onClick={() => {
+                if (isLocked) return;
                 setActiveMenu(item.label);
-                logInteraction('CLICK', `MENU_${item.label}`);
+                logInteraction('CLICK', `MENU_${item.label}`, { isMetaAction: true });
               }}
-              title={isSidebarCollapsed ? item.label : undefined}
+              title={
+                isLocked
+                  ? 'Đang trong phiên thực nghiệm — vui lòng thao tác trên màn hình Tổng quan'
+                  : isSidebarCollapsed
+                  ? item.label
+                  : undefined
+              }
               style={{
                 width: '100%',
                 display: 'flex',
@@ -221,7 +243,9 @@ export const Sidebar: React.FC = () => {
                 fontSize: '14px',
                 boxShadow: isActive ? '0 4px 12px rgba(0, 0, 0, 0.12)' : 'none',
                 transition: 'all 0.15s ease',
-                textAlign: 'left'
+                textAlign: 'left',
+                cursor: isLocked ? 'not-allowed' : 'pointer',
+                opacity: isLocked ? 0.45 : 1
               }}
               onMouseEnter={e => {
                 if (!isActive) {
@@ -366,7 +390,7 @@ export const Sidebar: React.FC = () => {
         }}
       >
         <button
-          onClick={() => logInteraction('CLICK', 'MENU_HELP')}
+          onClick={() => logInteraction('CLICK', 'MENU_HELP', { isMetaAction: true })}
           title={isSidebarCollapsed ? 'Trợ giúp' : undefined}
           style={{
             display: 'flex',
@@ -394,7 +418,7 @@ export const Sidebar: React.FC = () => {
 
         <button
           onClick={() => {
-            logInteraction('CLICK', 'LOGOUT');
+            logInteraction('CLICK', 'LOGOUT', { isMetaAction: true });
             logout();
           }}
           title={isSidebarCollapsed ? 'Đăng xuất' : undefined}

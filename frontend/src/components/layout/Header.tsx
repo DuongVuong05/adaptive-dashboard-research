@@ -62,7 +62,7 @@ export const Header: React.FC = () => {
           <button
             onClick={() => {
               toggleSidebar();
-              logInteraction('CLICK', 'TOGGLE_SIDEBAR', { isCollapsed: !isSidebarCollapsed });
+              logInteraction('CLICK', 'TOGGLE_SIDEBAR', { isCollapsed: !isSidebarCollapsed, isMetaAction: true });
             }}
             style={{
               width: '38px',
@@ -113,7 +113,7 @@ export const Header: React.FC = () => {
                 }
                 if (nextQuery.trim().length > 2) {
                   searchDebounceTimerRef.current = window.setTimeout(() => {
-                    logInteraction('SEARCH', undefined, { query: nextQuery.trim() });
+                    logInteraction('SEARCH', undefined, { query: nextQuery.trim(), isMetaAction: true });
                   }, 450);
                 }
               }}
@@ -188,7 +188,7 @@ export const Header: React.FC = () => {
                   onClick={() => {
                     const applied = requestDashboardMode(m.key);
                     if (applied) {
-                      logInteraction('CLICK', `MODE_SWITCH_${m.key}`);
+                      logInteraction('CLICK', `MODE_SWITCH_${m.key}`, { isMetaAction: true });
                     }
                   }}
                   title={
@@ -239,7 +239,7 @@ export const Header: React.FC = () => {
           <button
             onClick={() => {
               setIsExperimentOpen(true);
-              logInteraction('CLICK', 'OPEN_EXPERIMENT_MODAL');
+              logInteraction('CLICK', 'OPEN_EXPERIMENT_MODAL', { isMetaAction: true });
             }}
             style={{
               display: 'flex',
@@ -285,7 +285,7 @@ export const Header: React.FC = () => {
 
           {/* 5. Notification Bell */}
           <button
-            onClick={() => logInteraction('CLICK', 'HEADER_NOTIFICATION')}
+            onClick={() => logInteraction('CLICK', 'HEADER_NOTIFICATION', { isMetaAction: true })}
             style={{
               position: 'relative',
               width: '34px',
@@ -308,7 +308,7 @@ export const Header: React.FC = () => {
           <button
             onClick={() => {
               toggleTheme();
-              logInteraction('CLICK', 'THEME_TOGGLE', { targetTheme: theme === 'light' ? 'dark' : 'light' });
+              logInteraction('CLICK', 'THEME_TOGGLE', { targetTheme: theme === 'light' ? 'dark' : 'light', isMetaAction: true });
             }}
             style={{
               width: '34px',

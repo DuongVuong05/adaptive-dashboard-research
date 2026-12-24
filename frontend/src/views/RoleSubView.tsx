@@ -15,7 +15,56 @@ import {
 import { useDashboard } from '../context/DashboardContext';
 
 export const RoleSubView: React.FC = () => {
-  const { currentRole, activeMenu, setActiveMenu, currentUser } = useDashboard();
+  const { currentRole, activeMenu, setActiveMenu, currentUser, hasActiveExperimentSession } = useDashboard();
+
+  // ĐỢT A (A6): trong phiên thực nghiệm, các trang phụ chứa dữ liệu mock bị khóa —
+  // hiển thị thông báo quay về Tổng quan nếu vẫn bị điều hướng tới.
+  if (hasActiveExperimentSession) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div
+          className="ui-card"
+          style={{
+            padding: '28px 24px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '12px',
+            textAlign: 'center'
+          }}
+        >
+          <AlertTriangle size={28} color="#f59e0b" />
+          <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+            Đang trong phiên thực nghiệm
+          </h2>
+          <p style={{ fontSize: '13px', color: '#64748b', margin: 0, maxWidth: 460, lineHeight: 1.5 }}>
+            Trang này tạm khóa trong lúc tham gia thực nghiệm để đảm bảo tính nhất quán của dữ liệu đo lường.
+            Vui lòng quay lại màn hình <strong>Tổng quan</strong> và tiếp tục theo hướng dẫn tác vụ.
+          </p>
+          <button
+            onClick={() => setActiveMenu('Tổng quan')}
+            style={{
+              marginTop: '6px',
+              padding: '10px 20px',
+              borderRadius: '10px',
+              backgroundColor: '#0369a1',
+              color: '#ffffff',
+              border: 'none',
+              fontSize: '13px',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <ArrowLeft size={15} />
+            Quay về Tổng quan
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const renderContent = () => {
     // 1. GIẢNG VIÊN SUB-VIEWS

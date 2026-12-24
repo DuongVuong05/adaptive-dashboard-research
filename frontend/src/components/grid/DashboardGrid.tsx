@@ -19,7 +19,8 @@ import {
   X,
   ArrowRight,
   ThumbsUp,
-  ThumbsDown
+  ThumbsDown,
+  AlertTriangle
 } from 'lucide-react';
 import { useDashboard } from '../../context/DashboardContext';
 import { WidgetRenderer, WidgetRendererProps } from './WidgetRenderer';
@@ -63,7 +64,8 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
     setPreviewViewTab,
     acceptRecommendationAndApplyD2,
     rejectRecommendationPreview,
-    cancelRecommendationPreview
+    cancelRecommendationPreview,
+    telemetrySyncWarning
   } = useDashboard();
 
   // DEC-01: Only D2 (Adaptive Dashboard) permits layout editing (drag, resize, pin, hide, save, undo)
@@ -205,6 +207,30 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* ĐỢT A (A3): cảnh báo mất đồng bộ telemetry (không nuốt im lặng) */}
+      {telemetrySyncWarning && (
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: '10px',
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            color: '#b91c1c',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
+        >
+          <AlertTriangle size={16} color="#dc2626" />
+          <span>
+            Cảnh báo: hệ thống đang không ghi nhận được dữ liệu tương tác lên máy chủ (telemetry mất đồng bộ).
+            Vui lòng kiểm tra kết nối mạng — dữ liệu thực nghiệm có thể không đầy đủ.
+          </span>
+        </div>
+      )}
+
       {/* P6 Preview Mode Comparison Banner (Current Layout vs Proposed D2 Layout + Accept / Reject / Cancel) */}
       {isPreviewMode && previewState && (
         <div
@@ -653,6 +679,17 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
               <div
                 key={widget.code}
                 className="ui-card"
+                // ĐỢT A (A4): bắt CLICK tổng quát trên nội dung widget (để các widget không có
+                // nút tương tác riêng — W01/W07/W11/W12 — vẫn được đếm vào clickCount).
+                // Bỏ qua click trên các phần tử tương tác đã tự ghi nhận (button/select/input/textarea/a)
+                // để không đếm trùng; LIKE/DISLIKE/PIN/HIDE đã stopPropagation ở header.
+                onClick={e => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest('button, select, input, textarea, a')) {
+                    return;
+                  }
+                  logInteraction('CLICK', widget.code);
+                }}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',

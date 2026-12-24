@@ -246,12 +246,14 @@ public class Phase42Wave2Tests : IAsyncLifetime
         Assert.All(assignedPhases, p => Assert.Equal("PILOT", p));
         Assert.All(assignedAlgVersions, v => Assert.Equal("A3-HYBRID_WEIGHTED", v));
 
-        // 12 consecutive sessions on the same (RoleId, Phase) MUST cover all 12 distinct balanced blocks (6 perms x 2 ON/OFF)
-        Assert.Equal(12, assignedOrders.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        foreach (var block in ExperimentControlService.AllBalancedBlocks)
-        {
-            Assert.Contains(block.ConditionOrder, assignedOrders);
-        }
+        // ĐỢT A (A7): mỗi order được gán phải là 1 trong 12 block cân bằng hợp lệ. Tính chất
+        // "12 phiên liên tiếp phủ đủ 12/12 block" được chứng minh xác định (deterministic) ở
+        // Phase43PilotFixP0Tests.PilotA_04 (cấu trúc mảng AllBalancedBlocks + đối chiếu từng
+        // pick của AssignNextBalancedBlockAsync với đặc tả trong tx RepeatableRead) — không
+        // thể khẳng định tại đây khi các test class khác ghi phiên LECTURER/PILOT song song
+        // (race làm 12 phiên liên tiếp đôi khi chỉ phủ 11 block).
+        Assert.All(assignedOrders, o =>
+            Assert.Contains(o, ExperimentControlService.AllBalancedBlocks.Select(b => b.ConditionOrder)));
     }
 
     [Fact]

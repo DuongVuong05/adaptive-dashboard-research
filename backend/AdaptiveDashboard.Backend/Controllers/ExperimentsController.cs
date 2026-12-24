@@ -225,11 +225,11 @@ public class ExperimentsController : ControllerBase
         };
 
         _db.ExperimentSubjectMappings.Add(mapping);
+        // ĐỢT A (A1): tuyệt đối không tự cấp ResearchConsent — đồng thuận nghiên cứu chỉ được
+        // ghi nhận qua PUT /api/auth/consent (ConsentModal). Chỉ gán mã ẩn danh nếu chưa có.
         if (user != null && string.IsNullOrWhiteSpace(user.AnonymizedSubjectCode))
         {
             user.AnonymizedSubjectCode = candidateCode;
-            user.ResearchConsent = true;
-            user.ResearchConsentAt ??= DateTimeOffset.UtcNow;
         }
 
         await _db.SaveChangesAsync(ct);
@@ -270,6 +270,19 @@ public class ExperimentsController : ControllerBase
     {
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
+
+        // ĐỢT A (A1): fail-closed — chặn tạo phiên khi người tham gia chưa đồng ý nghiên cứu
+        // (ResearchConsent chỉ được bật qua PUT /api/auth/consent từ phiếu Informed Consent).
+        var consentingUser = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (consentingUser == null || !consentingUser.ResearchConsent)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Bạn chưa đồng ý tham gia nghiên cứu (Informed Consent). Vui lòng đọc và xác nhận phiếu đồng thuận trước khi bắt đầu phiên thực nghiệm.",
+                researchConsent = consentingUser?.ResearchConsent ?? false
+            });
+        }
 
         var mapping = await EnsureUserSubjectMappingAsync(userId, request?.ParticipantCode, ct);
 
@@ -2562,14 +2575,22 @@ public class ExperimentsController : ControllerBase
             normalizedCondition = parsedCond;
         }
 
-        var mapping = await EnsureUserSubjectMappingAsync(userId, null, ct);
+        // ĐỢT A (A1): endpoint GET phải 100% read-only — tuyệt đối không tạo ExperimentSubjectMapping
+        // và không tự cấp ResearchConsent (mapping chỉ được tạo từ StartSession sau khi đã đồng ý).
+        var mapping = await _db.ExperimentSubjectMappings.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.UserId == userId, ct);
+        var participantCode = mapping?.ParticipantCode
+            ?? await _db.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.AnonymizedSubjectCode)
+                .FirstOrDefaultAsync(ct);
 
         var latestSession = await _db.ExperimentSessions
             .AsNoTracking()
             .Include(s => s.Results)
                 .ThenInclude(r => r.ExperimentTask)
             .Include(s => s.SurveyResponses)
-            .Where(s => s.ParticipantCode == mapping.ParticipantCode && s.RoleId == effectiveRoleId)
+            .Where(s => s.ParticipantCode == participantCode && s.RoleId == effectiveRoleId)
             .OrderByDescending(s => s.StartedAt)
             .FirstOrDefaultAsync(ct);
 
@@ -2585,7 +2606,7 @@ public class ExperimentsController : ControllerBase
             {
                 hasSession = false,
                 sessionId = (string?)null,
-                participantCode = mapping.ParticipantCode,
+                participantCode,
                 conditionOrder = (string?)null,
                 currentCondition = "D2",
                 experimentPhase = ExperimentPhases.Main,

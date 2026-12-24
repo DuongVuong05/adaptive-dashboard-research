@@ -168,7 +168,8 @@ public class ExcelImportService
                                 Email = userEmail,
                                 NormalizedEmail = userEmail.ToUpperInvariant(),
                                 FullName = stRow.FullName,
-                                AnonymizedSubjectCode = $"SUBJ_{stRow.StudentCode}",
+                                // ĐỢT A (A11): mã ẩn danh độc lập — không dẫn xuất từ StudentCode (MSSV)
+                                AnonymizedSubjectCode = $"SUBJ_{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
                                 ResearchConsent = false,
                                 ResearchConsentAt = null,
                                 CreatedAt = DateTimeOffset.UtcNow,

@@ -239,7 +239,9 @@ public class AdminAccountController : ControllerBase
             IsDemoAccount = false,
             ResearchConsent = false,
             PreferredDashboardMode = DashboardModes.D2RoleAndBehavior,
-            AnonymizedSubjectCode = !string.IsNullOrWhiteSpace(request.StudentCode) ? request.StudentCode.Trim() : null,
+            // ĐỢT A (A11): tuyệt đối không dùng StudentCode làm AnonymizedSubjectCode
+            // (ParticipantCode) — sinh mã ẩn danh độc lập để không lọt MSSV vào CSV M10.
+            AnonymizedSubjectCode = GenerateAnonymizedSubjectCode(),
             SecurityStamp = Guid.NewGuid().ToString("N"),
             ConcurrencyStamp = Guid.NewGuid().ToString("N"),
             CreatedAt = now,
@@ -773,5 +775,14 @@ public class AdminAccountController : ControllerBase
         }
 
         return Ok(new { success = true, message });
+    }
+
+    /// <summary>
+    /// ĐỢT A (A11): sinh mã ẩn danh độc lập, tuyệt đối không dẫn xuất từ StudentCode (MSSV)
+    /// để không lộ định danh thật của người tham gia qua ParticipantCode / CSV M10.
+    /// </summary>
+    private static string GenerateAnonymizedSubjectCode()
+    {
+        return $"SUBJ_{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
     }
 }

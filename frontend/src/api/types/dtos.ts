@@ -569,33 +569,33 @@ export interface MyExplanationFeedbacksResponseDto {
 
 // P7.2 Post-Experiment Survey DTOs (SUS + NASA-TLX + Trust Score)
 export interface SusAnswersDto {
-  q1: number;
-  q2: number;
-  q3: number;
-  q4: number;
-  q5: number;
-  q6: number;
-  q7: number;
-  q8: number;
-  q9: number;
-  q10: number;
+  q1: number | null;
+  q2: number | null;
+  q3: number | null;
+  q4: number | null;
+  q5: number | null;
+  q6: number | null;
+  q7: number | null;
+  q8: number | null;
+  q9: number | null;
+  q10: number | null;
 }
 
 export interface NasaTlxAnswersDto {
-  mentalDemand: number;
-  physicalDemand: number;
-  temporalDemand: number;
-  performance: number;
-  effort: number;
-  frustration: number;
+  mentalDemand: number | null;
+  physicalDemand: number | null;
+  temporalDemand: number | null;
+  performance: number | null;
+  effort: number | null;
+  frustration: number | null;
 }
 
 export interface TrustAnswersDto {
-  q1: number;
-  q2: number;
-  q3: number;
-  q4: number;
-  q5: number;
+  q1: number | null;
+  q2: number | null;
+  q3: number | null;
+  q4: number | null;
+  q5: number | null;
 }
 
 export interface SubmitExperimentSurveyRequestDto {

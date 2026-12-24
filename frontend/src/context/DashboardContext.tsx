@@ -88,6 +88,7 @@ interface DashboardContextType {
   isUsingMock: boolean;
   isLoading: boolean;
   errorMessage: string | null;
+  telemetrySyncWarning: boolean;
 }
 
 // Phase 4.3B (Batch B1, ESC-01): map experiment condition codes to dashboard modes
@@ -176,6 +177,11 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
               ? toLayoutDashboardMode(status.currentCondition)
               : null
           );
+          // ĐỢT A (A5): đồng bộ dashboardMode từ điều kiện server hiện hành ngay sau khi tải lại
+          // trang (F5) — tránh giao diện tạm rơi về D1 và mất nút Hoàn tác trong phiên D2_OFF/D2_ON.
+          if (isInProgress && status.controlledProtocolActive && status.currentCondition) {
+            setDashboardMode(toLayoutDashboardMode(status.currentCondition));
+          }
           // Phase 4.3B (Batch B2, ESC-04/M-5): track the D2 stage for interaction labeling
           setExperimentD2Stage(
             status.d2Stage === 'LEARNING' || status.d2Stage === 'EVALUATION'
@@ -228,6 +234,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
   const experimentModeControlled = hasActiveExperimentSession && controlledProtocolActive;
 
   const [interactionLogs, setInteractionLogs] = useState<InteractionLogEvent[]>([]);
+  // ĐỢT A (A3): cờ cảnh báo mất đồng bộ telemetry (hiển thị thay vì nuốt im lặng).
+  const [telemetrySyncWarning, setTelemetrySyncWarning] = useState<boolean>(false);
   const [widgets, setWidgets] = useState<WidgetInstance[]>([]);
   const [layoutVersion, setLayoutVersion] = useState<number>(1);
   const [canUndoLayout, setCanUndoLayout] = useState<boolean>(false);
@@ -339,6 +347,22 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const isUsingMock = isMockMode();
 
+  // ĐỢT A (A3): gửi telemetry với retry nhẹ — không bao giờ coi thất bại là thành công.
+  const sendInteractionWithRetry = useCallback(async (payload: LogInteractionRequestDto) => {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const res = await interactionService.logEvent(payload).catch(() => null);
+      if (res && res.success === true) {
+        setTelemetrySyncWarning(false);
+        return;
+      }
+      if (attempt < 2) {
+        await new Promise(resolve => setTimeout(resolve, 400 * attempt));
+      }
+    }
+    console.warn('[DashboardContext] Telemetry mất đồng bộ: không ghi nhận được sự kiện lên server sau 2 lần thử.');
+    setTelemetrySyncWarning(true);
+  }, []);
+
   const logInteraction = useCallback(
     (
       actionType: InteractionActionType,
@@ -346,6 +370,25 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       metadata?: Record<string, unknown>,
       explicitDwellTimeMs?: number
     ) => {
+      // ĐỢT A (A4): thông báo cho ExperimentModal về mọi tương tác thật trên Dashboard
+      // (!isMetaAction && actionType !== 'VIEW') NGAY CẢ KHI consent tắt giữa phiên — sự kiện
+      // chỉ cấp cho bộ đếm clickCount cục bộ của tác vụ (không ghi server), và ExperimentModal
+      // chỉ đếm CLICK/FILTER/SEARCH theo DEC-02.
+      const isMetaAction = Boolean(metadata && metadata.isMetaAction);
+      if (
+        typeof window !== 'undefined' &&
+        !isMetaAction &&
+        actionType !== 'VIEW' &&
+        widgetCode &&
+        widgetCode !== 'DASHBOARD_CONTAINER'
+      ) {
+        window.dispatchEvent(
+          new CustomEvent('experiment:dashboard-interaction', {
+            detail: { actionType, widgetCode }
+          })
+        );
+      }
+
       // Phase 1.2 Ethics Tracking Gate: do not record telemetry without user ResearchConsent
       if (!isAuthenticated || !authUser?.researchConsent) {
         return;
@@ -357,23 +400,6 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         explicitDwellTimeMs !== undefined
           ? Math.min(MAX_DWELL_MS, Math.max(0, Math.round(explicitDwellTimeMs)))
           : consumeActiveDwellTimeMs(widgetCode);
-
-      // Phase 1.3 Telemetry Fix: notify active ExperimentModal of real dashboard widget interactions
-      // so task clickCount measures genuine dashboard clicks/filters instead of modal keystrokes.
-      const isMetaAction = Boolean(metadata && metadata.isMetaAction);
-      if (
-        typeof window !== 'undefined' &&
-        !isMetaAction &&
-        widgetCode &&
-        widgetCode !== 'DASHBOARD_CONTAINER' &&
-        (actionType === 'CLICK' || actionType === 'FILTER' || actionType === 'SEARCH')
-      ) {
-        window.dispatchEvent(
-          new CustomEvent('experiment:dashboard-interaction', {
-            detail: { actionType, widgetCode }
-          })
-        );
-      }
 
       const newEvent: InteractionLogEvent = {
         id: `evt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -409,11 +435,10 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       };
 
-      interactionService.logEvent(apiPayload).catch(err => {
-        console.debug('[DashboardContext] Asynchronous logEvent handled:', err);
-      });
+      // ĐỢT A (A3): retry nhẹ (tối đa 2 lần) + bật cảnh báo mất đồng bộ thay vì nuốt im lặng.
+      void sendInteractionWithRetry(apiPayload);
     },
-    [isAuthenticated, authUser?.researchConsent, currentRole, currentUser.id, dashboardMode, consumeActiveDwellTimeMs, experimentD2Stage]
+    [isAuthenticated, authUser?.researchConsent, currentRole, currentUser.id, dashboardMode, consumeActiveDwellTimeMs, experimentD2Stage, sendInteractionWithRetry]
   );
 
   const mapLayoutDtoToWidgets = useCallback(
@@ -960,7 +985,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         setIsLoggerOpen,
         isUsingMock,
         isLoading,
-        errorMessage
+        errorMessage,
+        telemetrySyncWarning
       }}
     >
       {children}

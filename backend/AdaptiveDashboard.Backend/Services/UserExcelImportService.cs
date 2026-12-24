@@ -528,7 +528,11 @@ public class UserExcelImportService
                             Department = row.FacultyCode ?? string.Empty,
                             ActiveRoleId = null, // Set after AspNetUserRoles insertion to satisfy DB trigger
                             PreferredDashboardMode = DashboardModes.D2RoleAndBehavior,
-                            AnonymizedSubjectCode = row.ParticipantCode,
+                            // ĐỢT A (A11): chấp nhận ParticipantCode do điều phối cấp riêng (khác StudentCode);
+                            // nếu thiếu thì sinh mã ẩn danh độc lập — không bao giờ để trống hoặc dùng mã định danh thật.
+                            AnonymizedSubjectCode = !string.IsNullOrWhiteSpace(row.ParticipantCode)
+                                ? row.ParticipantCode.Trim()
+                                : $"SUBJ_{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
                             ResearchConsent = false, // Must be explicitly opted-in by user per research ethics
                             ResearchConsentAt = null,
                             IsActive = true,
