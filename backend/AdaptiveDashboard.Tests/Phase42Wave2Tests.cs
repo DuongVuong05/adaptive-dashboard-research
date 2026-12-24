@@ -865,6 +865,108 @@ public class Phase42Wave2Tests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BatchD_06_AdminProvisionLecturer_GetTasksMatchesCourseCodes_W09Populated_AndGradesT1ToT4Successfully()
+    {
+        // P0-6 regression: Provisioned real LECTURER accounts own isolated benchmark courses L<tag>_01..05.
+        // Verify: (1) provisioning is idempotent and populates W09 TeachingSchedules,
+        //         (2) GET /api/experiments/tasks dynamically returns L<tag>_01..05 options for T1/T2/T4,
+        //         (3) submitting the exact answers from those options grades IsSuccessful == true for all 4/4 tasks (T1..T4).
+        var adminToken = await CreateAdminTokenAsync("d06_adm");
+        var (lecId, lecToken) = await CreateAndLoginTestUserAsync(DatabaseSeeder.LecturerRoleId, RoleCodes.Lecturer, "d06_lec");
+
+        // Provision twice to prove idempotency
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var provRes = await _client!.SendAsync(AuthRequest(HttpMethod.Post, "/api/experiments/admin/provision-participant-data", adminToken, new
+            {
+                userId = lecId.ToString()
+            }));
+            Assert.Equal(HttpStatusCode.OK, provRes.StatusCode);
+        }
+
+        // Verify W09 schedules & courses exist without duplicates
+        var ovRes = await _client!.SendAsync(AuthRequest(HttpMethod.Get, "/api/dashboard/overview", lecToken));
+        Assert.Equal(HttpStatusCode.OK, ovRes.StatusCode);
+        var ovJson = await ovRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(5, ovJson.GetProperty("courseSummaries").GetArrayLength());
+        Assert.Equal(3, ovJson.GetProperty("schedules").GetArrayLength());
+        Assert.Equal(3, ovJson.GetProperty("kpis").GetProperty("atRiskCount").GetInt32());
+
+        // Start controlled session and pin condition to D0 for deterministic T1..T4 answer verification
+        var startRes = await _client.SendAsync(AuthRequest(HttpMethod.Post, "/api/experiments/sessions", lecToken, new { }));
+        Assert.Equal(HttpStatusCode.OK, startRes.StatusCode);
+        var startJson = await startRes.Content.ReadFromJsonAsync<JsonElement>();
+        Guid sessionId = Guid.Parse(startJson.GetProperty("sessionId").GetString()!);
+
+        var sess = await _db!.ExperimentSessions.FirstAsync(s => s.Id == sessionId);
+        sess.ConditionOrder = "D0->D1->D2_OFF->D2_ON";
+        sess.CurrentCondition = ExperimentConditions.D0;
+        await _db.SaveChangesAsync();
+
+        // GET /api/experiments/tasks?condition=D0 must return L<tag>_01..05 options for T1, T2, T4
+        string tag = lecId.ToString("N")[..6].ToUpperInvariant();
+        var tasksRes = await _client.SendAsync(AuthRequest(HttpMethod.Get, "/api/experiments/tasks?condition=D0", lecToken));
+        Assert.Equal(HttpStatusCode.OK, tasksRes.StatusCode);
+        var tasksJson = await tasksRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(4, tasksJson.GetArrayLength());
+
+        foreach (var taskEl in tasksJson.EnumerateArray())
+        {
+            string code = taskEl.GetProperty("taskCode").GetString()!;
+            if (code is "T1" or "T2" or "T4")
+            {
+                var optValues = taskEl.GetProperty("answerOptions")
+                    .EnumerateArray()
+                    .Select(o => o.GetProperty("value").GetString()!)
+                    .ToList();
+                Assert.Equal(5, optValues.Count);
+                Assert.Contains($"L{tag}_03", optValues);
+                Assert.Contains($"L{tag}_04", optValues);
+                Assert.DoesNotContain("IT004", optValues);
+            }
+        }
+
+        // Submit the exact correct D0 answers for T1..T4 and assert IsSuccessful == true for 4/4
+        var expectedD0Answers = new Dictionary<string, string>
+        {
+            ["T1"] = $"L{tag}_04", // lowest submission rate (40%)
+            ["T2"] = $"L{tag}_03", // lowest average score (4.48)
+            ["T3"] = "3",          // 3 high-risk students
+            ["T4"] = $"L{tag}_04"  // nearest pending assignment (baseDue + 0)
+        };
+
+        foreach (var (taskCode, answer) in expectedD0Answers)
+        {
+            var startTaskRes = await _client.SendAsync(AuthRequest(
+                HttpMethod.Post,
+                $"/api/experiments/sessions/{sessionId}/tasks/{taskCode}/start",
+                lecToken,
+                new { dashboardCondition = ExperimentConditions.D0 }));
+            Assert.Equal(HttpStatusCode.OK, startTaskRes.StatusCode);
+
+            var submitRes = await _client.SendAsync(AuthRequest(HttpMethod.Post, "/api/experiments/results", lecToken, new
+            {
+                sessionId = sessionId.ToString(),
+                taskCode,
+                dashboardCondition = ExperimentConditions.D0,
+                durationMs = 1500,
+                clickCount = 1,
+                isCompleted = true,
+                isSuccessful = false,
+                submittedAnswer = answer
+            }));
+            Assert.Equal(HttpStatusCode.OK, submitRes.StatusCode);
+
+            var taskEntity = await _db.ExperimentTasks.AsNoTracking().FirstAsync(t => t.TaskCode == taskCode);
+            var stored = await _db.ExperimentResults.AsNoTracking().FirstAsync(r =>
+                r.ExperimentSessionId == sessionId &&
+                r.ExperimentTaskId == taskEntity.Id &&
+                r.DashboardCondition == ExperimentConditions.D0);
+            Assert.True(stored.IsSuccessful, $"Expected {taskCode} with answer '{answer}' to be graded successful (expected snapshot: '{stored.ExpectedAnswerSnapshot}').");
+        }
+    }
+
+    [Fact]
     public async Task BatchE_01_InteractionAndRecommendation_LinkExperimentSessionAndTask_NullOutsideSession()
     {
         await AcademicP2Seeder.EnsureWave2SyntheticAcademicAndTaskDataAsync(_db!);

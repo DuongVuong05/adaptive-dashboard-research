@@ -480,6 +480,23 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
     return { susScore, nasaTlxScore, trustScore };
   }, [susAnswers, nasaAnswers, trustAnswers]);
 
+  // Phase 1.3 Fix (P0-7): MUST be declared before `if (!isOpen) return null;` to obey React Rules of Hooks
+  // (avoids React Error #310 white-screen crash when toggling `isOpen` false -> true).
+  useEffect(() => {
+    if (!isOpen || !isRunning || !activeTask) {
+      return;
+    }
+
+    const handleDashboardInteraction = () => {
+      setClickCount(c => c + 1);
+    };
+
+    window.addEventListener('experiment:dashboard-interaction', handleDashboardInteraction);
+    return () => {
+      window.removeEventListener('experiment:dashboard-interaction', handleDashboardInteraction);
+    };
+  }, [isOpen, isRunning, activeTask]);
+
   if (!isOpen) return null;
 
   const handleSelectCondition = async (cond: ExperimentConditionCode) => {
@@ -761,22 +778,6 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       setIsExporting(false);
     }
   };
-
-  // Phase 1.3 Fix: Listen to real dashboard widget clicks/filters while a timed task is active
-  useEffect(() => {
-    if (!isRunning || !activeTask) {
-      return;
-    }
-
-    const handleDashboardInteraction = () => {
-      setClickCount(c => c + 1);
-    };
-
-    window.addEventListener('experiment:dashboard-interaction', handleDashboardInteraction);
-    return () => {
-      window.removeEventListener('experiment:dashboard-interaction', handleDashboardInteraction);
-    };
-  }, [isRunning, activeTask]);
 
   // Phase 1.3 Fix: When a timed task is running, dock into a non-blocking floating panel
   // at bottom-right so participants can freely view and interact with Dashboard widgets.

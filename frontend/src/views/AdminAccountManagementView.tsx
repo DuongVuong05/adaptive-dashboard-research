@@ -15,7 +15,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
-  Trash2
+  Trash2,
+  Database
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { adminAccountService, AccountDto, CreateMemberRequestDto, ApiError } from '../api';
@@ -78,6 +79,9 @@ export const AdminAccountManagementView: React.FC = () => {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
   const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
+
+  // Provision Experiment Benchmark Academic Data State
+  const [provisioningUserId, setProvisioningUserId] = useState<string | null>(null);
 
   // Fetch Accounts from Backend API
   const loadAccounts = useCallback(async () => {
@@ -255,6 +259,19 @@ export const AdminAccountManagementView: React.FC = () => {
     } catch (err: unknown) {
       const msg = err instanceof ApiError ? err.message : 'Gửi lại thư mời thất bại.';
       alert(msg);
+    }
+  };
+
+  const handleProvisionParticipantData = async (account: AccountDto) => {
+    setProvisioningUserId(account.id);
+    try {
+      const res = await adminAccountService.provisionParticipantData(account.id);
+      setSuccessToast(res.message || `Đã cấp phát dữ liệu thực nghiệm chuẩn cho ${account.fullName}.`);
+    } catch (err: unknown) {
+      const msg = err instanceof ApiError ? err.message : 'Cấp phát dữ liệu thực nghiệm thất bại.';
+      alert(msg);
+    } finally {
+      setProvisioningUserId(null);
     }
   };
 
@@ -758,6 +775,38 @@ export const AdminAccountManagementView: React.FC = () => {
                                 <span>Gửi lại</span>
                               </button>
                             )}
+
+                            {/* 2b. Provision Experiment Benchmark Data (For real LECTURER / STUDENT accounts) */}
+                            {!acc.isDemoAccount &&
+                              acc.status !== 'DEMO_DISABLED' &&
+                              (acc.roles?.includes('LECTURER') || acc.roles?.includes('STUDENT')) && (
+                                <button
+                                  onClick={() => handleProvisionParticipantData(acc)}
+                                  disabled={provisioningUserId === acc.id}
+                                  title="Cấp phát idempotent dữ liệu học vụ mẫu chuẩn cho phiên thực nghiệm (5 học phần, bài tập, lịch dạy/điểm)"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    padding: '5px 8px',
+                                    borderRadius: '6px',
+                                    backgroundColor: '#f0fdfa',
+                                    color: '#0f766e',
+                                    border: '1px solid #99f6e4',
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                    cursor: provisioningUserId === acc.id ? 'wait' : 'pointer',
+                                    opacity: provisioningUserId === acc.id ? 0.7 : 1
+                                  }}
+                                >
+                                  {provisioningUserId === acc.id ? (
+                                    <Loader2 size={13} className="animate-spin" />
+                                  ) : (
+                                    <Database size={13} />
+                                  )}
+                                  <span>Cấp dữ liệu TN</span>
+                                </button>
+                              )}
 
                             {/* 3. Lock / Unlock Button (For non-self accounts) */}
                             {acc.id !== user?.id && (

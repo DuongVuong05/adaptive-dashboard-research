@@ -476,8 +476,30 @@ public class ExperimentsController : ControllerBase
     [HttpGet("tasks")]
     public async Task<IActionResult> GetTasks([FromQuery] string? condition = null, CancellationToken ct = default)
     {
-        var (_, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
+        var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
+
+        // P0-6: For LECTURER accounts with assigned/provisioned courses (e.g. isolated L<tag>_01..05),
+        // dynamically resolve course multiple-choice options so Widget UI, Modal options, and
+        // ExperimentAnswerValidationService stay 100% aligned.
+        List<ExperimentAnswerValidationService.AnswerOptionDto>? lecturerCourseOptions = null;
+        if (roleCode == RoleCodes.Lecturer)
+        {
+            var lecCourses = await _db.Courses.AsNoTracking()
+                .Where(c => c.LecturerUserId == userId)
+                .OrderBy(c => c.CourseCode)
+                .Select(c => new { c.CourseCode, c.CourseName })
+                .ToListAsync(ct);
+
+            if (lecCourses.Count > 0)
+            {
+                lecturerCourseOptions = lecCourses
+                    .Select(c => new ExperimentAnswerValidationService.AnswerOptionDto(
+                        c.CourseCode,
+                        $"{c.CourseCode} - {c.CourseName}"))
+                    .ToList();
+            }
+        }
 
         var rawTasks = await (from t in _db.ExperimentTasks.AsNoTracking()
                               join w in _db.Widgets.AsNoTracking() on t.TargetWidgetId equals w.Id into wGroup
@@ -495,6 +517,12 @@ public class ExperimentsController : ControllerBase
         var tasks = rawTasks.Select(x =>
         {
             var presentation = ExperimentAnswerValidationService.ResolvePresentationForCondition(x.Task, condition);
+            var resolvedOptions = lecturerCourseOptions != null
+                && string.Equals(presentation.AnswerValidationType, TaskAnswerValidationTypes.MultipleChoice, StringComparison.OrdinalIgnoreCase)
+                && presentation.AnswerOptions.Count > 0
+                    ? lecturerCourseOptions
+                    : presentation.AnswerOptions;
+
             return new
             {
                 id = x.Task.Id.ToString(),
@@ -506,7 +534,7 @@ public class ExperimentsController : ControllerBase
                 expectedDurationSeconds = x.Task.ExpectedDurationSeconds,
                 difficultyLevel = x.Task.DifficultyLevel,
                 answerValidationType = presentation.AnswerValidationType,
-                answerOptions = presentation.AnswerOptions.Select(o => new { value = o.Value, label = o.Label }).ToList()
+                answerOptions = resolvedOptions.Select(o => new { value = o.Value, label = o.Label }).ToList()
             };
         }).ToList();
 
@@ -1087,6 +1115,16 @@ public class ExperimentsController : ControllerBase
                 }
             }
 
+            // Keep Student summary metrics synchronized with provisioned enrollments (even if Student existed from CreateMember)
+            if (courses.Count > 0)
+            {
+                var (calcGpa4, _, calcCredits, calcStatus) = AcademicP2Seeder.CalculateStudentGpa(
+                    courses.Select(c => (distinctScores[c.CourseCode].Score, c.Credits)));
+                student.CurrentGpa = calcGpa4;
+                student.TotalCredits = calcCredits;
+                student.AcademicStatus = calcStatus;
+            }
+
             await _db.SaveChangesAsync(ct);
             return Ok(new
             {
@@ -1257,6 +1295,39 @@ public class ExperimentsController : ControllerBase
                 }
             }
 
+            // Idempotently provision TeachingSchedules for W09 (Lịch giảng dạy)
+            if (createdCourses.Count >= 4 &&
+                !await _db.TeachingSchedules.AnyAsync(ts => ts.AcademicClassId == benchClass.Id && ts.LecturerUserId == targetUserId, ct))
+            {
+                var scheduleSpecs = new[]
+                {
+                    (Idx: 0, Day: "T2", Order: 2, Period: "Sáng", Start: "07:30", End: "11:00", Room: $"Phòng A201-{tag}"),
+                    (Idx: 2, Day: "T4", Order: 4, Period: "Sáng", Start: "07:30", End: "11:00", Room: $"Phòng C202-{tag}"),
+                    (Idx: 3, Day: "T6", Order: 6, Period: "Chiều", Start: "13:30", End: "17:00", Room: $"Lab B104-{tag}")
+                };
+
+                foreach (var sc in scheduleSpecs)
+                {
+                    var course = createdCourses[sc.Idx].Course;
+                    _db.TeachingSchedules.Add(new TeachingSchedule
+                    {
+                        Id = Guid.NewGuid(),
+                        CourseId = course.Id,
+                        AcademicClassId = benchClass.Id,
+                        LecturerUserId = targetUserId,
+                        DayOfWeekCode = sc.Day,
+                        DayOrder = sc.Order,
+                        SessionPeriod = sc.Period,
+                        SessionTitle = course.CourseName,
+                        StartTime = sc.Start,
+                        EndTime = sc.End,
+                        Room = sc.Room,
+                        Semester = AcademicP2Seeder.DefaultSemester
+                    });
+                }
+                await _db.SaveChangesAsync(ct);
+            }
+
             return Ok(new
             {
                 success = true,
@@ -1264,7 +1335,8 @@ public class ExperimentsController : ControllerBase
                 classCode = benchClassCode,
                 courseCount = createdCourses.Count,
                 atRiskStudentCount = 3,
-                message = "Đã cấp phát lớp benchmark cô lập (5 học phần + 3 SV nguy cơ) cho tài khoản thí sinh LECTURER."
+                scheduleCount = 3,
+                message = "Đã cấp phát lớp benchmark cô lập (5 học phần + 3 SV nguy cơ + 3 buổi lịch giảng dạy W09) cho tài khoản thí sinh LECTURER."
             });
         }
 

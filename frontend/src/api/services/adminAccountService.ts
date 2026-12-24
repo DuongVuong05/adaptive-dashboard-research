@@ -93,5 +93,12 @@ export const adminAccountService = {
    */
   async testEmail(targetEmail?: string): Promise<{ success: boolean; message: string }> {
     return await apiClient.post('/admin/accounts/test-email', { targetEmail });
+  },
+
+  /**
+   * 9. Cấp phát idempotent dữ liệu học vụ thực nghiệm chuẩn cho tài khoản LECTURER / STUDENT thật.
+   */
+  async provisionParticipantData(userId: string): Promise<{ success: boolean; role?: string; message: string }> {
+    return await apiClient.post('/experiments/admin/provision-participant-data', { userId });
   }
 };
