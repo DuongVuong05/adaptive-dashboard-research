@@ -52,7 +52,7 @@ export const RecommendationCard: React.FC = () => {
     recommendationSyncVersion
   } = useDashboard();
 
-  // Phase 4.4 (B5 / F3-08): Lock algorithm selector to A3 for ALL participants (including LEADERSHIP)
+  // Lock algorithm selector to A3 for ALL participants (including LEADERSHIP)
   // during an active controlled experiment session.
   const isAlgorithmLockedForExperiment = hasActiveExperimentSession;
 
@@ -105,12 +105,11 @@ export const RecommendationCard: React.FC = () => {
           setSubmittedEvals(map);
         }
       } catch (err) {
-        console.debug('[RecommendationCard] Failed to fetch recommendations:', err);
       } finally {
         setIsLoading(false);
       }
     },
-    // BUG-BG-01 fix: include showExplanations so D2_OFF -> D2_ON transition re-fetches immediately without F5
+    // Include showExplanations so D2_OFF -> D2_ON transition re-fetches immediately without F5
     [currentRole, dashboardMode, selectedAlgorithm, showExplanations]
   );
 
@@ -118,7 +117,7 @@ export const RecommendationCard: React.FC = () => {
     fetchRecommendationsAndFeedbacks(false);
   }, [fetchRecommendationsAndFeedbacks]);
 
-  // GAP-P1-03: Refresh recommendation statuses after an AI_ADAPTATION layout undo
+  // Refresh recommendation statuses after an AI_ADAPTATION layout undo
   useEffect(() => {
     if (recommendationSyncVersion > 0) {
       setRespondedStatuses({});
@@ -126,7 +125,7 @@ export const RecommendationCard: React.FC = () => {
     }
   }, [recommendationSyncVersion, fetchRecommendationsAndFeedbacks]);
 
-  // Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): Impression Telemetry Observer for Top-4 cards
+  // Impression Telemetry Observer for Top-4 cards
   // Emits a 10-field impression event once a card maintains VisibilityRatio >= 0.50 for >= 1000 ms.
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const emittedImpressionRef = useRef<Set<string>>(new Set());
@@ -243,7 +242,6 @@ export const RecommendationCard: React.FC = () => {
         isMetaAction: true
       });
     } catch (err) {
-      console.debug('[RecommendationCard] rejectRecommendation handled:', err);
     }
   };
 

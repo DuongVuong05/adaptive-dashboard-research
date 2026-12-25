@@ -30,7 +30,7 @@ interface DashboardContextType {
   setCurrentRole: (role: UserRole) => void;
   dashboardMode: DashboardMode;
   setDashboardMode: (mode: DashboardMode) => void;
-  // Phase 4.3B (Batch B1, ESC-01): user-facing mode switch must go through this gate —
+  // User-facing mode switch must go through this gate —
   // during a controlled session only the session's current condition is allowed.
   requestDashboardMode: (mode: DashboardMode) => boolean;
   experimentModeControlled: boolean;
@@ -93,7 +93,7 @@ interface DashboardContextType {
   telemetrySyncWarning: boolean;
 }
 
-// Phase 4.3B (Batch B1, ESC-01): map experiment condition codes to dashboard modes
+// Map experiment condition codes to dashboard modes
 // (D2_OFF / D2_ON / D2 all render as the D2 adaptive layout).
 function toLayoutDashboardMode(cond: string | null | undefined): DashboardMode {
   const norm = (cond || '').trim().toUpperCase();
@@ -115,10 +115,10 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const [dashboardMode, setDashboardMode] = useState<DashboardMode>('D1');
 
-  // Phase 4.3B (Batch B1, ESC-01): controlled-session mode lock state, synced from the server
+  // Controlled-session mode lock state, synced from the server
   const [controlledProtocolActive, setControlledProtocolActive] = useState<boolean>(false);
   const [experimentSessionLayoutMode, setExperimentSessionLayoutMode] = useState<DashboardMode | null>(null);
-  // Phase 4.3B (Batch B2, ESC-04/M-5): current D2 stage (server truth) for interaction labeling
+  // Current D2 stage (server truth) for interaction labeling
   const [experimentD2Stage, setExperimentD2Stage] = useState<'LEARNING' | 'EVALUATION' | null>(null);
   const [showExplanations, setShowExplanations] = useState<boolean>(true);
   const [hasActiveExperimentSession, setHasActiveExperimentSession] = useState<boolean>(false);
@@ -175,7 +175,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         setActiveExperimentCondition(isInProgress && status.currentCondition ? status.currentCondition : null);
         if (status.hasSession) {
           setShowExplanations(status.showExplanations !== false);
-          // Phase 4.3B (Batch B1, ESC-01): mirror the server-controlled condition as the only
+          // Mirror the server-controlled condition as the only
           // allowed dashboard mode while a controlled session is active.
           setControlledProtocolActive(Boolean(status.controlledProtocolActive));
           setExperimentSessionLayoutMode(
@@ -183,12 +183,12 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
               ? toLayoutDashboardMode(status.currentCondition)
               : null
           );
-          // ĐỢT A (A5): đồng bộ dashboardMode từ điều kiện server hiện hành ngay sau khi tải lại
+          // Đồng bộ dashboardMode từ điều kiện server hiện hành ngay sau khi tải lại
           // trang (F5) — tránh giao diện tạm rơi về D1 và mất nút Hoàn tác trong phiên D2_OFF/D2_ON.
           if (isInProgress && status.controlledProtocolActive && status.currentCondition) {
             setDashboardMode(toLayoutDashboardMode(status.currentCondition));
           }
-          // Phase 4.3B (Batch B2, ESC-04/M-5): track the D2 stage for interaction labeling
+          // Track the D2 stage for interaction labeling
           setExperimentD2Stage(
             status.d2Stage === 'LEARNING' || status.d2Stage === 'EVALUATION'
               ? status.d2Stage
@@ -217,7 +217,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     };
   }, [isAuthenticated, currentRole, dashboardMode]);
 
-  // Phase 4.3B (Batch B1, ESC-01): user-facing mode switch gate — during a controlled
+  // User-facing mode switch gate — during a controlled
   // IN_PROGRESS session only the server-assigned current condition is allowed.
   // Returns true when the switch was applied, false when blocked by the experiment.
   const requestDashboardMode = useCallback(
@@ -242,7 +242,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
   const experimentModeControlled = hasActiveExperimentSession && controlledProtocolActive;
 
   const [interactionLogs, setInteractionLogs] = useState<InteractionLogEvent[]>([]);
-  // ĐỢT A (A3): cờ cảnh báo mất đồng bộ telemetry (hiển thị thay vì nuốt im lặng).
+  // Cờ cảnh báo mất đồng bộ telemetry (hiển thị thay vì nuốt im lặng).
   const [telemetrySyncWarning, setTelemetrySyncWarning] = useState<boolean>(false);
   const [widgets, setWidgets] = useState<WidgetInstance[]>([]);
   const [layoutVersion, setLayoutVersion] = useState<number>(1);
@@ -273,7 +273,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     });
   };
 
-  // BUG-P4-02 Fix: Use canonical UUID v4 for SessionId so Backend preserves exact session identity
+  // Use canonical UUID v4 for SessionId so Backend preserves exact session identity
   const sessionIdRef = useRef<string>(generateUuidV4());
   const clientSequenceRef = useRef<number>(1);
   const lastLoggedViewRef = useRef<string>('');
@@ -355,7 +355,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const isUsingMock = isMockMode();
 
-  // ĐỢT A (A3): gửi telemetry với retry nhẹ — không bao giờ coi thất bại là thành công.
+  // Gửi telemetry với retry nhẹ — không bao giờ coi thất bại là thành công.
   const sendInteractionWithRetry = useCallback(async (payload: LogInteractionRequestDto) => {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const res = await interactionService.logEvent(payload).catch(() => null);
@@ -378,7 +378,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       metadata?: Record<string, unknown>,
       explicitDwellTimeMs?: number
     ) => {
-      // ĐỢT A (A4): thông báo cho ExperimentModal về mọi tương tác thật trên Dashboard
+      // Thông báo cho ExperimentModal về mọi tương tác thật trên Dashboard
       // (!isMetaAction && actionType !== 'VIEW') NGAY CẢ KHI consent tắt giữa phiên — sự kiện
       // chỉ cấp cho bộ đếm clickCount cục bộ của tác vụ (không ghi server), và ExperimentModal
       // chỉ đếm CLICK/FILTER/SEARCH theo DEC-02.
@@ -435,7 +435,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         dwellTimeMs: computedDwellMs,
         dashboardMode,
         experimentTaskId: activeExperimentTaskIdRef.current || undefined,
-        // Phase 4.3B (Batch B2, ESC-04/M-5): label interactions with the D2 stage (server
+        // Label interactions with the D2 stage (server
         // truth) so LEARNING behavior is separable from EVALUATION behavior during analysis.
         metadata: {
           ...(metadata ?? {}),
@@ -443,7 +443,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       };
 
-      // ĐỢT A (A3): retry nhẹ (tối đa 2 lần) + bật cảnh báo mất đồng bộ thay vì nuốt im lặng.
+      // Retry nhẹ (tối đa 2 lần) + bật cảnh báo mất đồng bộ thay vì nuốt im lặng.
       void sendInteractionWithRetry(apiPayload);
     },
     [isAuthenticated, authUser?.researchConsent, currentRole, currentUser.id, dashboardMode, consumeActiveDwellTimeMs, experimentD2Stage, sendInteractionWithRetry]
@@ -477,7 +477,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     []
   );
 
-  // BUG-P6-05 Fix: Synchronize widgets, layoutVersion, canUndoLayout, and mode directly from Backend's authoritative DashboardLayoutDto
+  // Synchronize widgets, layoutVersion, canUndoLayout, and mode directly from Backend's authoritative DashboardLayoutDto
   const applyBackendLayoutResponse = useCallback(
     (layoutDto: DashboardLayoutDto) => {
       if (!layoutDto || !layoutDto.items) {
@@ -542,7 +542,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
             minWidth: w.minWidth || 3,
             minHeight: w.minHeight || 2,
             isMandatory: w.isMandatoryForRole,
-            // GAP-P1-06: Consistent with backend GetLayout (IsPinned=false default, no auto-pinning)
+            // Consistent with backend GetLayout (IsPinned=false default, no auto-pinning)
             isPinned: false,
             isVisible: true,
             gridSpan: width,
@@ -584,7 +584,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           minWidth: 3,
           minHeight: 2,
           isMandatory: def.isMandatoryForRole?.[currentRole] ?? false,
-          // GAP-P1-06: Consistent with backend GetLayout (IsPinned=false default, no auto-pinning)
+          // Consistent with backend GetLayout (IsPinned=false default, no auto-pinning)
           isPinned: false,
           isVisible: true,
           gridSpan: width,
@@ -620,7 +620,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     const viewKey = `${currentRole}_${dashboardMode}`;
     if (lastLoggedViewRef.current !== viewKey) {
       lastLoggedViewRef.current = viewKey;
-      // GAP-P1-06: Auto VIEW on role/mode change is a meta-UI container signal, not task interaction
+      // Auto VIEW on role/mode change is a meta-UI container signal, not task interaction
       logInteraction('VIEW', undefined, {
         note: `Active role ${currentRole} under ${dashboardMode}`,
         isMetaAction: true
@@ -656,7 +656,6 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           setCanUndoLayout(res.canUndo ?? res.version > 1);
         }
       } catch (err) {
-        console.debug('[DashboardContext] saveLayout handled:', err);
       }
     },
     [currentRole, dashboardMode]
@@ -728,7 +727,6 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         });
       }
     } catch (err) {
-      console.debug('[DashboardContext] undoLayout handled:', err);
     }
   }, [dashboardMode, mapLayoutDtoToWidgets, logInteraction]);
 
@@ -741,7 +739,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       const nextWidgets = prev.map(w => {
         if (w.code === code) {
           const nextPinned = !w.isPinned;
-          // GAP-P1-06: Unpin must NEVER be counted as a positive CLICK (+1.0 ImplicitScore) or Pin
+          // Unpin must NEVER be counted as a positive CLICK (+1.0 ImplicitScore) or Pin
           logInteraction(
             nextPinned ? 'PIN' : 'CLICK',
             code,
@@ -791,7 +789,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     });
   };
 
-  // BUG-P6-03 & BUG-P6-05 Fix: Preview Mode & Authoritative Accept/Reject Handlers
+  // 03 & BUG-P6-05 Fix: Preview Mode & Authoritative Accept/Reject Handlers
   const openRecommendationPreview = useCallback(
     async (algorithm: string, recommendationId?: string) => {
       try {
@@ -811,7 +809,6 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           });
         }
       } catch (err) {
-        console.debug('[DashboardContext] openRecommendationPreview handled:', err);
       }
     },
     [logInteraction]
@@ -832,7 +829,6 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           });
         }
       } catch (err) {
-        console.debug('[DashboardContext] acceptRecommendationAndApplyD2 handled:', err);
       }
     },
     [applyBackendLayoutResponse, logInteraction]
@@ -851,7 +847,6 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           isMetaAction: true
         });
       } catch (err) {
-        console.debug('[DashboardContext] rejectRecommendationPreview handled:', err);
       } finally {
         setPreviewState(null);
       }
@@ -891,7 +886,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
 
     setWidgets(prev => prev.map(w => (w.code === code ? { ...w, lastFeedback: feedback } : w)));
-    // Phase 4.1 (P1-13 / B-09): LIKE/DISLIKE is an explicit feedback signal only.
+    // LIKE/DISLIKE is an explicit feedback signal only.
     // Do NOT also send logInteraction(feedback, code) to avoid double-counting in ImplicitScore.
     preferenceService
       .submitFeedback({

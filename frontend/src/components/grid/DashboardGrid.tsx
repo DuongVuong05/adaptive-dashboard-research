@@ -97,7 +97,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
       rowZeroItems.length === 2 &&
       rowZeroItems.every(item => (item.width ?? item.gridSpan ?? 6) === 4);
 
-    const lgLayout: Layout[] = visibleWidgets.map((w, idx) => {
+    const rawLgLayout: Layout[] = visibleWidgets.map((w, idx) => {
       const rawX = w.posX ?? (idx % 2) * 6;
       const rawY = w.posY ?? Math.floor(idx / 2) * 4;
       let rawW = Math.max(w.minWidth ?? 3, Math.min(12, w.width ?? w.gridSpan ?? 6));
@@ -121,6 +121,28 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
         static: !isEditable
       };
     });
+
+    // Vertically compact layout deterministically so static items (D0/D1) never leave
+    // an empty top gap or between-row void when earlier rows are shifted/hidden.
+    const sortedForCompact = [...rawLgLayout].sort((a, b) => a.y - b.y || a.x - b.x);
+    const placed: Layout[] = [];
+    for (const item of sortedForCompact) {
+      let y = 0;
+      while (
+        placed.some(
+          p =>
+            item.x < p.x + p.w &&
+            item.x + item.w > p.x &&
+            y < p.y + p.h &&
+            y + item.h > p.y
+        )
+      ) {
+        y += 1;
+      }
+      placed.push({ ...item, y });
+    }
+    const placedByKey = new Map(placed.map(p => [p.i, p]));
+    const lgLayout: Layout[] = rawLgLayout.map(item => placedByKey.get(item.i) ?? item);
 
     const smLayout: Layout[] = visibleWidgets.map((w, idx) => ({
       i: w.code,
@@ -659,6 +681,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
           cols={{ lg: 12, md: 12, sm: 6, xs: 1, xxs: 1 }}
           rowHeight={116}
           margin={[16, 16]}
+          containerPadding={[0, 0]}
           isDraggable={isEditable}
           isResizable={isEditable}
           draggableHandle=".widget-drag-handle"
@@ -679,7 +702,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
               <div
                 key={widget.code}
                 className="ui-card"
-                // ĐỢT A (A4): bắt CLICK tổng quát trên nội dung widget (để các widget không có
+                // Bắt CLICK tổng quát trên nội dung widget (để các widget không có
                 // nút tương tác riêng — W01/W07/W11/W12 — vẫn được đếm vào clickCount).
                 // Bỏ qua click trên các phần tử tương tác đã tự ghi nhận (button/select/input/textarea/a)
                 // để không đếm trùng; LIKE/DISLIKE/PIN/HIDE đã stopPropagation ở header.

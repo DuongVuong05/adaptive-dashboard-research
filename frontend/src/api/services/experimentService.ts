@@ -99,7 +99,7 @@ export const experimentService = {
     );
   },
 
-  // Phase 4.3B (Pilot readiness): abort an IN_PROGRESS session (technical failure mid-run) so
+  // Abort an IN_PROGRESS session (technical failure mid-run) so
   // the participant is never left stuck by the no-double-session rule (D-13a).
   async abortSession(sessionId: string): Promise<{ success: boolean; sessionStatus: string; message: string }> {
     return await apiClient.post<{ success: boolean; sessionStatus: string; message: string }>(

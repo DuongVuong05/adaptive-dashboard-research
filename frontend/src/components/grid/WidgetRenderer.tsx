@@ -467,7 +467,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
               <div
                 key={sch.scheduleId}
                 onClick={e => {
-                  // ĐỢT A (A4): tránh đếm trùng với CLICK tổng quát trên card widget.
+                  // Tránh đếm trùng với CLICK tổng quát trên card widget.
                   e.stopPropagation();
                   logInteraction('CLICK', widgetCode, { courseCode: sch.courseCode, day: sch.dayOfWeekCode });
                 }}
@@ -1043,7 +1043,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
                 <div
                   key={task.id}
                   onClick={e => {
-                    // ĐỢT A (A4): tránh đếm trùng với CLICK tổng quát trên card widget.
+                    // Tránh đếm trùng với CLICK tổng quát trên card widget.
                     e.stopPropagation();
                     logInteraction('CLICK', 'W15', { taskId: task.id });
                   }}

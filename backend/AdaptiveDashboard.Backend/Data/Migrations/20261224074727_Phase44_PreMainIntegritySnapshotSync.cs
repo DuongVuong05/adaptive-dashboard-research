@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AdaptiveDashboard.Backend.Data.Migrations
 {
     /// <summary>
-    /// Phase 4.4 – Pre-Main Integrity, Reproducibility & Telemetry Patch — NO-OP MARKER MIGRATION.
+    /// Pre-Main Integrity, Reproducibility & Telemetry Patch — NO-OP MARKER MIGRATION.
     ///
     /// Purpose: keep ApplicationDbContextModelSnapshot in sync with OnModelCreating after adding
     /// DecisionEventHistory, RecommendationImpressionEvents, ExperimentSessions.(WeightsVersion,

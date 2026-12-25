@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AdaptiveDashboard.Backend.Services;
 
 /// <summary>
-/// Phase 4.2B (Batch C): Server-side experiment protocol controller implementing:
+/// Server-side experiment protocol controller implementing:
 /// - DEC-04: Full 6 permutations of (D0, D1, D2) with block-balanced server assignment per (RoleId, ExperimentPhase).
 /// - DEC-05: Within-subjects D2-OFF / D2-ON counterbalancing (6 permutations x 2 explanation orders = 12 balanced blocks).
 /// - Sequential condition progression & D2 Learning -> Evaluation (Profile Freeze) state helpers.
@@ -27,7 +27,7 @@ public static class ExperimentControlService
     /// </summary>
     public static readonly IReadOnlyList<BalancedBlockDefinition> AllBalancedBlocks =
     [
-        // ĐỢT A (A7): xen kẽ từng cặp OFF_FIRST / ON_FIRST cho từng hoán vị cơ sở để
+        // Xen kẽ từng cặp OFF_FIRST / ON_FIRST cho từng hoán vị cơ sở để
         // với cỡ mẫu nhỏ (Pilot N = 6..8) đã cân bằng 3–4 OFF_FIRST và 3–4 ON_FIRST,
         // đồng thời vẫn phủ đủ 12/12 block khi N = 12, 24, 36 (6 hoán vị × 2 thứ tự).
         new(0,  "D0->D1->D2", D2ExplanationOrders.OffFirst, "D0->D1->D2_OFF->D2_ON", ExperimentConditions.D0),

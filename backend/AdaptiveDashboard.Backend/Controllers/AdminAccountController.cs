@@ -239,7 +239,7 @@ public class AdminAccountController : ControllerBase
             IsDemoAccount = false,
             ResearchConsent = false,
             PreferredDashboardMode = DashboardModes.D2RoleAndBehavior,
-            // ĐỢT A (A11): tuyệt đối không dùng StudentCode làm AnonymizedSubjectCode
+            // Tuyệt đối không dùng StudentCode làm AnonymizedSubjectCode
             // (ParticipantCode) — sinh mã ẩn danh độc lập để không lọt MSSV vào CSV M10.
             AnonymizedSubjectCode = GenerateAnonymizedSubjectCode(),
             SecurityStamp = Guid.NewGuid().ToString("N"),
@@ -778,7 +778,7 @@ public class AdminAccountController : ControllerBase
     }
 
     /// <summary>
-    /// ĐỢT A (A11): sinh mã ẩn danh độc lập, tuyệt đối không dẫn xuất từ StudentCode (MSSV)
+    /// Sinh mã ẩn danh độc lập, tuyệt đối không dẫn xuất từ StudentCode (MSSV)
     /// để không lộ định danh thật của người tham gia qua ParticipantCode / CSV M10.
     /// </summary>
     private static string GenerateAnonymizedSubjectCode()

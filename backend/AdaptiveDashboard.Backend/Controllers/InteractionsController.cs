@@ -788,7 +788,7 @@ public class InteractionsController : ControllerBase
                 return true;
             }
 
-            // GAP-P1-06: Unpin logged as CLICK with {"isPinned": false} must NEVER inflate ImplicitScore
+            // Unpin logged as CLICK with {"isPinned": false} must NEVER inflate ImplicitScore
             if (doc.RootElement.TryGetProperty("isPinned", out var pinnedProp) &&
                 pinnedProp.ValueKind == System.Text.Json.JsonValueKind.False)
             {
@@ -825,12 +825,12 @@ public class InteractionsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.2B (Batch C & E): Resolves the authenticated user's active IN_PROGRESS ExperimentSessionId
+    /// Resolves the authenticated user's active IN_PROGRESS ExperimentSessionId
     /// (for telemetry linkage) and IsProfileFrozen flag (to freeze UserPreferences during D2 EVALUATION).
     /// Outside an active experiment session, returns (null, false).
     /// </summary>
     /// <summary>
-    /// Phase 4.4 (QD-2): Outside controlled sessions, UserPreferences always update normally.
+    /// Outside controlled sessions, UserPreferences always update normally.
     /// Inside an active controlled session, UserPreferences mutate ONLY during D2 LEARNING
     /// (never in D0/D1 and never when IsProfileFrozen == true).
     /// </summary>
@@ -897,7 +897,7 @@ public class InteractionsController : ControllerBase
         string? metadataJson,
         CancellationToken ct)
     {
-        // Phase 4.1 (P1-13 / B-09): LIKE and DISLIKE are explicit feedback signals handled exclusively
+        // LIKE and DISLIKE are explicit feedback signals handled exclusively
         // via WidgetFeedbacks / ExplicitScore. Never add them to ImplicitScore (prevents double-counting).
         if (string.Equals(actionType, InteractionActionTypes.Like, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(actionType, InteractionActionTypes.Dislike, StringComparison.OrdinalIgnoreCase))
@@ -905,7 +905,7 @@ public class InteractionsController : ControllerBase
             return;
         }
 
-        // Phase 4.2B (Batch B): Meta-UI evaluation & recommendation-control actions must not pollute ImplicitScore.
+        // Meta-UI evaluation & recommendation-control actions must not pollute ImplicitScore.
         if (IsMetaUiAction(metadataJson))
         {
             return;
@@ -914,7 +914,7 @@ public class InteractionsController : ControllerBase
         // Implicit feedback weights aligned with the research plan (8 signals):
         // VIEW +0.1, CLICK +1.0, FILTER +2.0, SEARCH +1.5, PIN +3.0,
         // MOVE (drag to priority) +1.0, RESIZE +1.0, HIDE -2.0
-        // Phase 4.3B (Batch B8, M-4): SEARCH +1.5 and RESIZE +1.0 are supplementary weights
+        // SEARCH +1.5 and RESIZE +1.0 are supplementary weights
         // awaiting advisor (GVHD) approval — they are implemented in code and documented
         // openly here so code and documentation never diverge.
         double delta = actionType switch

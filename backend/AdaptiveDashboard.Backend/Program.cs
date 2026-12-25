@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-// Phase 4.2 — SEC-13.2: Development-only .env loading; never overrides OS/Docker/CI env vars;
+// SEC-13.2: Development-only .env loading; never overrides OS/Docker/CI env vars;
 // never auto-loads .env in Production. Values are never logged.
 DotEnvLoader.LoadDotEnvFiles(
     Directory.GetCurrentDirectory(),
@@ -23,18 +23,18 @@ DotEnvLoader.LoadDotEnvFiles(
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Phase 4.2 — SEC-13.1: no hard-coded fallback connection string. Fail-fast when missing;
+// SEC-13.1: no hard-coded fallback connection string. Fail-fast when missing;
 // Production requires a database password. Secret values never appear in errors/logs.
 var connectionString = DatabaseConnectionStringResolver.Resolve(
     builder.Configuration, builder.Environment.EnvironmentName);
 
-// Phase 4.2 — P1-04: transport security options (HTTPS enforcement, HSTS, trusted proxies).
+// Transport security options (HTTPS enforcement, HSTS, trusted proxies).
 var transportOptions = SecurityTransportOptions.FromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(transportOptions);
 builder.Services.AddSingleton<IOptions<SecurityTransportOptions>>(
     sp => Options.Create(sp.GetRequiredService<SecurityTransportOptions>()));
 
-// Phase 4.2 — P1-05: per-endpoint rate limiting (429 + Retry-After + JSON). No global limiter.
+// Per-endpoint rate limiting (429 + Retry-After + JSON). No global limiter.
 builder.Services.AddAdaptiveRateLimiting(builder.Configuration);
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -59,7 +59,7 @@ builder.Services
     .AddRoles<ApplicationRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
-// Phase 4.1 — P1-01 (B-01): JWT signing key must come from the environment / external secret.
+// P1-01 (B-01): JWT signing key must come from the environment / external secret.
 // Fail-fast when missing, too short, or matching a known-compromised key. No default key.
 var jwtKey = JwtSigningKeyResolver.ResolveSigningKey(builder.Configuration);
 
@@ -185,7 +185,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AdaptiveCorsPolicy", policy =>
     {
-        // Phase 4.2 (P1-04): keep the 3 localhost origins for Development and allow
+        // Keep the 3 localhost origins for Development and allow
         // operator-configured origins (CORS_ALLOWED_ORIGINS, comma-separated) plus the
         // FRONTEND_BASE_URL origin for TLS deployments behind a reverse proxy.
         var origins = new List<string> { "http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173" };
@@ -224,7 +224,7 @@ builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 
 var app = builder.Build();
 
-// Phase 4.2 (P1-04): trust only configured proxies for X-Forwarded-For / X-Forwarded-Proto.
+// Trust only configured proxies for X-Forwarded-For / X-Forwarded-Proto.
 // Must run FIRST so Request.IsHttps, RemoteIpAddress and cookies are correct downstream.
 var forwardedHeadersOptions = new ForwardedHeadersOptions
 {
@@ -241,7 +241,7 @@ foreach (var proxyIp in transportOptions.ParsedTrustedProxies())
 }
 app.UseForwardedHeaders(forwardedHeadersOptions);
 
-// Phase 4.2 (P1-04): HSTS (emitted only for HTTPS requests) then HTTPS enforcement guard.
+// HSTS (emitted only for HTTPS requests) then HTTPS enforcement guard.
 if (transportOptions.EnableHsts)
 {
     app.UseHsts();

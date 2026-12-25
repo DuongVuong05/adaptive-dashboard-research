@@ -105,7 +105,7 @@ public class RecommendationFeedback
 }
 
 /// <summary>
-/// Phase 4.4 (QD-3 Patch 6 FIX-08/09/11/20): Append-only authoritative decision event log
+/// Append-only authoritative decision event log
 /// for ACCEPT, REJECT, and UNDO actions on Recommendations.
 /// </summary>
 public class DecisionEventHistory
@@ -129,7 +129,7 @@ public class DecisionEventHistory
 }
 
 /// <summary>
-/// Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): 10-field impression telemetry event emitted when a
+/// 10-field impression telemetry event emitted when a
 /// recommendation card satisfies VisibilityRatio >= 0.50 and VisibleDurationMs >= 1000 ms.
 /// </summary>
 public class RecommendationImpressionEvent

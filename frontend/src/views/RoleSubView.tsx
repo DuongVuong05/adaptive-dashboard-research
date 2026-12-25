@@ -17,7 +17,7 @@ import { useDashboard } from '../context/DashboardContext';
 export const RoleSubView: React.FC = () => {
   const { currentRole, activeMenu, setActiveMenu, currentUser, hasActiveExperimentSession } = useDashboard();
 
-  // ĐỢT A (A6): trong phiên thực nghiệm, các trang phụ chứa dữ liệu mock bị khóa —
+  // Trong phiên thực nghiệm, các trang phụ chứa dữ liệu mock bị khóa —
   // hiển thị thông báo quay về Tổng quan nếu vẫn bị điều hướng tới.
   if (hasActiveExperimentSession) {
     return (

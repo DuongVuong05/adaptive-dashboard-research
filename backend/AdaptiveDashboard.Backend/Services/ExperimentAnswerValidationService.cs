@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AdaptiveDashboard.Backend.Services;
 
 /// <summary>
-/// Phase 4.2B (Batch D / DEC-03): Server-side objective task answer validation service.
+/// Server-side objective task answer validation service.
 /// - Supports MULTIPLE_CHOICE, NUMERIC_EXACT, NUMERIC_TOLERANCE, TEXT_NORMALIZED.
 /// - Supports Hybrid Ground-Truth Evaluation: live RBAC-scoped LINQ evaluators matching DashboardController
 ///   plus static CorrectAnswer fallback, AND M1 condition-specific equivalent variants (ConditionVariantsJson).

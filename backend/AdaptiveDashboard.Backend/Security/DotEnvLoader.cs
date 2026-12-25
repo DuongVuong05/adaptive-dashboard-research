@@ -1,7 +1,7 @@
 namespace AdaptiveDashboard.Backend.Security;
 
 /// <summary>
-/// Phase 4.2 — SEC-13.2 (Batch B): Safe .env file loader.
+/// SEC-13.2 (Batch B): Safe .env file loader.
 ///
 /// Rules:
 ///   - Production: .env files are NEVER auto-loaded. Sensitive configuration in production

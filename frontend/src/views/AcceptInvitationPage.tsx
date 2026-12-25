@@ -105,8 +105,8 @@ export const AcceptInvitationPage: React.FC = () => {
       }
       setIsSuccess(true);
     } catch (err: unknown) {
-      const msg = err instanceof ApiError 
-        ? err.message 
+      const msg = err instanceof ApiError
+        ? err.message
         : (isResetMode ? 'Đặt lại mật khẩu thất bại. Token có thể đã hết hạn.' : 'Kích hoạt tài khoản thất bại. Vui lòng thử lại hoặc liên hệ quản trị viên.');
       setValidationError(msg);
     } finally {

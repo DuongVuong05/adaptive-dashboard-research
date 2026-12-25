@@ -107,7 +107,7 @@ public class RecommendationFeedbacksController : ControllerBase
                 });
             }
 
-            // Phase 4.2B (Batch C & F): Block P7.1 explanation evaluation when ShowExplanations == false or CurrentCondition == D2_OFF
+            // Block P7.1 explanation evaluation when ShowExplanations == false or CurrentCondition == D2_OFF
             if (!AdaptiveDashboard.Backend.Services.ExperimentControlService.ResolveShowExplanationsForCondition(session.CurrentCondition, session.ShowExplanations))
             {
                 return Conflict(new
@@ -136,7 +136,7 @@ public class RecommendationFeedbacksController : ControllerBase
 
                 if (latestInProgressSession != null)
                 {
-                    // Phase 4.2B (Batch C & F): Block P7.1 explanation evaluation when active session has ShowExplanations == false or D2_OFF
+                    // Block P7.1 explanation evaluation when active session has ShowExplanations == false or D2_OFF
                     if (!AdaptiveDashboard.Backend.Services.ExperimentControlService.ResolveShowExplanationsForCondition(latestInProgressSession.CurrentCondition, latestInProgressSession.ShowExplanations))
                     {
                         return Conflict(new
@@ -208,7 +208,7 @@ public class RecommendationFeedbacksController : ControllerBase
 
         await _db.SaveChangesAsync(ct);
 
-        // Phase 4.3B (Batch B4, ESC-03): never echo explanationText when the linked session is at D2_OFF
+        // Never echo explanationText when the linked session is at D2_OFF
         // (DB still stores the reason — only the API response is redacted).
         string? responseExplanationText = recommendation.RecommendationReason;
         if (feedbackRow.SessionId.HasValue)
@@ -290,7 +290,7 @@ public class RecommendationFeedbacksController : ControllerBase
             })
             .ToListAsync(ct);
 
-        // Phase 4.3B (Batch B4, ESC-03): resolve ShowExplanations per linked session — feedback rows
+        // Resolve ShowExplanations per linked session — feedback rows
         // whose session is currently at D2_OFF must have explanationText hidden; rows without a
         // linked session keep the current behavior. The DB still stores the reason.
         var linkedSessionIds = rows.Where(r => r.SessionId.HasValue).Select(r => r.SessionId!.Value).Distinct().ToList();

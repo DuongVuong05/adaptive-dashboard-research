@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace AdaptiveDashboard.Backend.Security;
 
 /// <summary>
-/// Phase 4.2 — P1-05 (B-05 / SEC-08): Named rate-limit policy identifiers.
+/// P1-05 (B-05 / SEC-08): Named rate-limit policy identifiers.
 /// </summary>
 public static class RateLimitPolicies
 {
@@ -19,7 +19,7 @@ public static class RateLimitPolicies
 }
 
 /// <summary>
-/// Phase 4.2 — P1-05 (B-05 / SEC-08): Centralized rate-limiting registration.
+/// P1-05 (B-05 / SEC-08): Centralized rate-limiting registration.
 ///
 /// - Uses the built-in Microsoft.AspNetCore.RateLimiting (no extra NuGet packages).
 /// - Rejection status is 429 (NOT the framework default 503), with `Retry-After` header and a

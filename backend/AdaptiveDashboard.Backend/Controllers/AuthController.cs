@@ -607,7 +607,7 @@ public class AuthController : ControllerBase
             return Ok(new { message = "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi đến bạn." });
         }
 
-        // Phase 4.2 (P1-05): per-user email cooldown 60s — prevents SMTP email-bombing while
+        // Per-user email cooldown 60s — prevents SMTP email-bombing while
         // keeping the generic 200 response (anti-enumeration). No additional email is sent.
         var lastResetRequestAt = await _db.PasswordResetTokens
             .Where(t => t.UserId == user.Id)
@@ -728,7 +728,7 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Phase 4.2 (P1-05): per-user email cooldown 60s — prevents SMTP email-bombing.
+        // Per-user email cooldown 60s — prevents SMTP email-bombing.
         var lastInvitationAt = await _db.AccountInvitations
             .Where(i => i.UserId == user.Id)
             .OrderByDescending(i => i.CreatedAt)
@@ -834,7 +834,7 @@ public class AuthController : ControllerBase
         Response.Cookies.Delete(AuthClaimsExtensions.AccessTokenCookieName, new CookieOptions
         {
             HttpOnly = true,
-            // Phase 4.2 (P1-04): after UseForwardedHeaders, Request.IsHttps is correct behind a TLS
+            // After UseForwardedHeaders, Request.IsHttps is correct behind a TLS
             // proxy; when SECURITY_ENFORCE_HTTPS=true the cookie is always flagged Secure.
             Secure = Request.IsHttps || _transportOptions.EnforceHttps,
             SameSite = SameSiteMode.Lax,
@@ -920,7 +920,7 @@ public class AuthController : ControllerBase
         user.ResearchConsentAt = DateTimeOffset.UtcNow;
         user.UpdatedAt = DateTimeOffset.UtcNow;
 
-        // ĐỢT A (A1): opt-out (Consent == false) chỉ ghi trên User.ResearchConsent — KHÔNG ghi
+        // Opt-out (Consent == false) chỉ ghi trên User.ResearchConsent — KHÔNG ghi
         // subjectMapping.ConsentVerified = false (vi phạm CK_ExperimentSubjectMappings_Consent
         // "ConsentVerified" = true → 23514 → HTTP 500). Mapping lịch sử được giữ nguyên để bảo
         // toàn FK của các phiên đã có; Tracking Gate đọc user.ResearchConsent làm nguồn sự thật.
@@ -1018,7 +1018,7 @@ public class AuthController : ControllerBase
 
     private (string Token, DateTime ExpiresAt) GenerateJwtToken(ApplicationUser user, string activeRoleCode)
     {
-        // Phase 4.1 — P1-01 (B-01): single validated resolution path shared with Program.cs.
+        // P1-01 (B-01): single validated resolution path shared with Program.cs.
         // Fail-fast when missing, too short, or matching a known-compromised key.
         var jwtKey = JwtSigningKeyResolver.ResolveSigningKey(_config);
 
@@ -1063,7 +1063,7 @@ public class AuthController : ControllerBase
         Response.Cookies.Append(AuthClaimsExtensions.AccessTokenCookieName, tokenString, new CookieOptions
         {
             HttpOnly = true,
-            // Phase 4.2 (P1-04): after UseForwardedHeaders, Request.IsHttps is correct behind a TLS
+            // After UseForwardedHeaders, Request.IsHttps is correct behind a TLS
             // proxy; when SECURITY_ENFORCE_HTTPS=true the cookie is always flagged Secure.
             Secure = Request.IsHttps || _transportOptions.EnforceHttps,
             SameSite = SameSiteMode.Lax,

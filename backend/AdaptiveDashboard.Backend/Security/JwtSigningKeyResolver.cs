@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration;
 namespace AdaptiveDashboard.Backend.Security;
 
 /// <summary>
-/// Phase 4.1 — P1-01 (B-01): Central resolver + validation for the JWT HMAC-SHA256 signing key.
+/// P1-01 (B-01): Central resolver + validation for the JWT HMAC-SHA256 signing key.
 ///
 /// Resolution order:
 ///   1. ADAPTIVE_JWT_KEY  (backend convention)

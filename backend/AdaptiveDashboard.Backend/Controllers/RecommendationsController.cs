@@ -36,7 +36,7 @@ public class RecommendationsController : ControllerBase
     public record PreviewRecommendationRequest(string? Algorithm = "A3", string? RecommendationId = null);
 
     /// <summary>
-    /// Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): 10-field impression telemetry payload.
+    /// 10-field impression telemetry payload.
     /// </summary>
     public record RecordImpressionRequest(
         Guid? EventId,
@@ -104,7 +104,7 @@ public class RecommendationsController : ControllerBase
         List<LayoutWidgetChangeDto> Changes);
 
     /// <summary>
-    /// Phase 4.2B (Batch C, E & F): Resolves active IN_PROGRESS ExperimentSession control flags
+    /// Resolves active IN_PROGRESS ExperimentSession control flags
     /// (ActiveSessionId for phase-isolated telemetry, ShowExplanations synced with D2_OFF/D2_ON,
     /// plus AlgorithmVersion enforcement for non-researchers).
     /// </summary>
@@ -144,7 +144,7 @@ public class RecommendationsController : ControllerBase
 
     private static bool IsAdaptationBlockedInCurrentCondition(Guid? activeSessionId, string roleCode, string? currentCondition)
     {
-        // Phase 4.4 (B5 / F3-08): Only ADMIN bypasses controlled-session adaptation lock.
+        // Only ADMIN bypasses controlled-session adaptation lock.
         return activeSessionId.HasValue &&
                roleCode != RoleCodes.Admin &&
                (string.Equals(currentCondition, ExperimentConditions.D0, StringComparison.OrdinalIgnoreCase) ||
@@ -152,7 +152,7 @@ public class RecommendationsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.3B (Batch B3, ESC-02): during a controlled IN_PROGRESS session the ranking
+    /// During a controlled IN_PROGRESS session the ranking
     /// algorithm is pinned to the session's configured AlgorithmVersion (default A3) —
     /// client-supplied algorithms are ignored. Shared by GET feed / Preview / Accept so the
     /// three entry points behave identically. researcher/coordinator (ADMIN, LEADERSHIP)
@@ -190,14 +190,14 @@ public class RecommendationsController : ControllerBase
 
         var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, isProfileFrozen, sessionExperimentPhase) = await ResolveActiveSessionControlAsync(userId, ct);
 
-        // Batch C + Phase 4.3B + Phase 4.4 (B5 / F3-08): Lock ranking algorithm to the session's
+        // Lock ranking algorithm to the session's
         // configured AlgorithmVersion (A3) for ALL non-ADMIN participants (including LEADERSHIP).
         if (activeSessionId.HasValue && roleCode != RoleCodes.Admin)
         {
             canonicalAlg = PinAlgorithmForControlledSession(sessionAlgVersion);
         }
 
-        // Phase 4.3B + Phase 4.4 (B5 / F3-08): In D0/D1 controlled sessions, recommendations are
+        // In D0/D1 controlled sessions, recommendations are
         // blocked at the backend for ALL non-ADMIN participants (including LEADERSHIP).
         if (activeSessionId.HasValue &&
             roleCode != RoleCodes.Admin &&
@@ -220,7 +220,7 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        // Phase 4.4 (QD3-07): In MAIN Study controlled sessions, forceRefresh CANNOT bypass cold-start guard;
+        // In MAIN Study controlled sessions, forceRefresh CANNOT bypass cold-start guard;
         // in PILOT, existing forceRefresh behavior is preserved (W3-4 diagnostic).
         bool enforceMainColdStart = activeSessionId.HasValue &&
             roleCode != RoleCodes.Admin &&
@@ -256,7 +256,7 @@ public class RecommendationsController : ControllerBase
                 widgetTitle = r.WidgetTitle,
                 widgetCategory = r.WidgetCategory,
                 rank = r.Rank,
-                // GAP-P1-05: In D2_OFF (showExplanations == false), redact quantitative score/match
+                // In D2_OFF (showExplanations == false), redact quantitative score/match
                 // breakdown alongside natural-language reason so RQ4 contrast stays clean (DB keeps full data).
                 score = showExplanations ? (double?)r.Score : null,
                 roleScore = showExplanations ? (double?)r.RoleScore : null,
@@ -351,7 +351,7 @@ public class RecommendationsController : ControllerBase
 
         var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, _, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
-        // GAP-P1-04: Block Preview in D0/D1 during controlled experiment sessions
+        // Block Preview in D0/D1 during controlled experiment sessions
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
         {
             return Conflict(new
@@ -361,7 +361,7 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        // Phase 4.3B + Phase 4.4 (B5 / F3-08): Preview obeys the same controlled-session algorithm
+        // Preview obeys the same controlled-session algorithm
         // lock as GET feed — only ADMIN bypasses.
         if (activeSessionId.HasValue && roleCode != RoleCodes.Admin)
         {
@@ -468,7 +468,7 @@ public class RecommendationsController : ControllerBase
             return BadRequest(new { message = "Mã gợi ý (recommendationId) không đúng định dạng UUID." });
         }
 
-        // Phase 4.4 (B4 / FIX-11 / FIX-20): Serialize decision mutation per Recommendation with FOR UPDATE
+        // Serialize decision mutation per Recommendation with FOR UPDATE
         await using var tx = await BeginRecommendationSerializedTransactionAsync(recId, ct);
 
         var existing = await _db.Recommendations
@@ -507,7 +507,7 @@ public class RecommendationsController : ControllerBase
 
         var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, isProfileFrozen, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
-        // GAP-P1-04: Block Accept in D0/D1 during controlled experiment sessions
+        // Block Accept in D0/D1 during controlled experiment sessions
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
         {
             return Conflict(new
@@ -517,13 +517,13 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        // Phase 4.4 (B5 / F3-08): Only ADMIN bypasses controlled-session algorithm pin.
+        // Only ADMIN bypasses controlled-session algorithm pin.
         if (activeSessionId.HasValue && roleCode != RoleCodes.Admin)
         {
             canonicalAlg = PinAlgorithmForControlledSession(sessionAlgVersion);
         }
 
-        // Phase 4.4 (FIX-11 / FIX-20): Pre-check EventId idempotency before mutating state
+        // Pre-check EventId idempotency before mutating state
         var decisionEventId = body?.EventId ?? Guid.NewGuid();
         var effectiveSessionId = existing.ExperimentSessionId ?? activeSessionId;
         var effectiveCondition = existing.DashboardCondition ?? sessionCurrentCondition;
@@ -562,7 +562,7 @@ public class RecommendationsController : ControllerBase
             }
         }
 
-        // BUG-P6-02 Fix: Compute and apply the adapted D2 layout into PostgreSQL with TriggerSource = AI_ADAPTATION
+        // Compute and apply the adapted D2 layout into PostgreSQL with TriggerSource = AI_ADAPTATION
         var preview = await ComputeD2AdaptationPreviewAsync(
             userId: userId,
             effectiveRoleId: effectiveRoleId,
@@ -577,7 +577,7 @@ public class RecommendationsController : ControllerBase
         var nowUtc = DateTimeOffset.UtcNow;
         bool wasAlreadyAccepted = string.Equals(existing.Status, RecommendationStatuses.Accepted, StringComparison.OrdinalIgnoreCase);
 
-        // Phase 4.3B (Batch B6, ESC-06/B-12): accept is idempotent — when this recommendation was
+        // Accept is idempotent — when this recommendation was
         // already accepted and its AI_ADAPTATION layout is still active, return the current state
         // WITHOUT creating a new layout version (layout history must not bloat on retry).
         if (wasAlreadyAccepted)
@@ -622,7 +622,7 @@ public class RecommendationsController : ControllerBase
         existing.ExperimentSessionId ??= activeSessionId;
         existing.DashboardCondition ??= sessionCurrentCondition;
 
-        // GAP-P0-04: Never mutate UserPreferences.ExplicitScore when IsProfileFrozen == true (D2 EVALUATION)
+        // Never mutate UserPreferences.ExplicitScore when IsProfileFrozen == true (D2 EVALUATION)
         if (!wasAlreadyAccepted && !isProfileFrozen)
         {
             await ApplyRecommendationExplicitFeedbackAsync(userId, effectiveRoleId, existing.WidgetId, +1.5, nowUtc, ct);
@@ -635,7 +635,7 @@ public class RecommendationsController : ControllerBase
                 Id = Guid.NewGuid(),
                 RecommendationId = existing.Id,
                 UserId = userId,
-                // Phase 4.3B (Batch B5, ESC-05) + Pre-Pilot Patch (GAP-P1-02): link session & condition
+                // Link session & condition
                 SessionId = activeSessionId,
                 DashboardCondition = sessionCurrentCondition,
                 FeedbackAction = RecommendationFeedbackActions.Accepted,
@@ -649,7 +649,7 @@ public class RecommendationsController : ControllerBase
         {
             existing.Feedback.FeedbackAction = RecommendationFeedbackActions.Accepted;
             existing.Feedback.RejectionReason = null;
-            // Phase 4.3B (Batch B5, ESC-05) + Pre-Pilot Patch (GAP-P1-02): backfill session & condition
+            // Backfill session & condition
             existing.Feedback.SessionId ??= activeSessionId;
             existing.Feedback.DashboardCondition ??= sessionCurrentCondition;
             if (body?.InteractionLatencyMs != null && body.InteractionLatencyMs >= 0)
@@ -728,7 +728,7 @@ public class RecommendationsController : ControllerBase
             DashboardMode = DashboardModes.D2RoleAndBehavior,
             VersionNumber = nextVersion,
             LayoutName = $"D2 AI Adapted Layout v{nextVersion} ({canonicalAlg})",
-            // Phase 4.3B (Batch B6) + Phase 4.4 (Source Contract #3 / FIX-18):
+            // 
             // Track source recommendation in Metadata + ExperimentSessionId/DashboardCondition columns.
             Metadata = BuildAdaptationLayoutMetadata(existing.Id),
             ExperimentSessionId = effectiveSessionId,
@@ -754,7 +754,7 @@ public class RecommendationsController : ControllerBase
 
         _db.DashboardLayouts.Add(adaptedLayout);
 
-        // Phase 4.4 (B3 / FIX-08 / FIX-09 / FIX-11): Append ACCEPT event to DecisionEventHistory
+        // Append ACCEPT event to DecisionEventHistory
         await AppendDecisionEventAsync(
             eventId: decisionEventId,
             experimentSessionId: effectiveSessionId,
@@ -837,7 +837,7 @@ public class RecommendationsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.3B (Batch B6, ESC-06/ESC-12): undoes a previous Accept or Reject decision exactly once.
+    /// Undoes a previous Accept or Reject decision exactly once.
     /// - Deactivates the AI_ADAPTATION layout created by this recommendation's Accept and
     ///   reactivates its parent (layout returns to the pre-adaptation state).
     /// - Records FeedbackAction = UNDO and reverses the ExplicitScore delta symmetrically
@@ -1003,7 +1003,7 @@ public class RecommendationsController : ControllerBase
         }
         existing.Status = RecommendationStatuses.Pending;
 
-        // Phase 4.4 (B3 / FIX-08 / FIX-09 / FIX-11): Append UNDO event to DecisionEventHistory
+        // Append UNDO event to DecisionEventHistory
         await AppendDecisionEventAsync(
             eventId: undoEventId,
             experimentSessionId: effectiveSessionId,
@@ -1104,7 +1104,7 @@ public class RecommendationsController : ControllerBase
 
         var (activeSessionId, _, _, sessionCurrentCondition, isProfileFrozen, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
-        // GAP-P1-04: Block Reject in D0/D1 during controlled experiment sessions
+        // Block Reject in D0/D1 during controlled experiment sessions
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
         {
             return Conflict(new
@@ -1161,7 +1161,7 @@ public class RecommendationsController : ControllerBase
         existing.ExperimentSessionId ??= activeSessionId;
         existing.DashboardCondition ??= sessionCurrentCondition;
 
-        // GAP-P0-04: Never mutate UserPreferences.ExplicitScore when IsProfileFrozen == true (D2 EVALUATION)
+        // Never mutate UserPreferences.ExplicitScore when IsProfileFrozen == true (D2 EVALUATION)
         if (!wasAlreadyRejected && !isProfileFrozen)
         {
             var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
@@ -1198,7 +1198,7 @@ public class RecommendationsController : ControllerBase
             }
         }
 
-        // Phase 4.4 (B3 / FIX-08 / FIX-09 / FIX-11): Append REJECT event to DecisionEventHistory
+        // Append REJECT event to DecisionEventHistory
         await AppendDecisionEventAsync(
             eventId: rejectEventId,
             experimentSessionId: effectiveSessionId,
@@ -1266,7 +1266,7 @@ public class RecommendationsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): POST /api/recommendations/impressions
+    /// POST /api/recommendations/impressions
     /// Persists a 10-field RecommendationImpressionEvent with global EventId idempotency.
     /// </summary>
     [HttpPost("impressions")]
@@ -1421,14 +1421,14 @@ public class RecommendationsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.3B (Batch B6): builds the jsonb Metadata that links an AI_ADAPTATION layout to the
+    /// Builds the jsonb Metadata that links an AI_ADAPTATION layout to the
     /// recommendation whose Accept created it (no schema change needed).
     /// </summary>
     private static string BuildAdaptationLayoutMetadata(Guid recommendationId) =>
         $"{{\"sourceRecommendationId\":\"{recommendationId}\"}}";
 
     /// <summary>
-    /// Phase 4.3B (Batch B6): finds the ACTIVE AI_ADAPTATION layout created by a previous Accept
+    /// Finds the ACTIVE AI_ADAPTATION layout created by a previous Accept
     /// of the given recommendation (tracked via Metadata.sourceRecommendationId).
     /// </summary>
     private async Task<DashboardLayout?> FindActiveAdaptedLayoutForRecommendationAsync(
@@ -1474,9 +1474,9 @@ public class RecommendationsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.1 (P1-13 / B-11): Updates UserPreferences.ExplicitScore once per Accept (+1.5)
+    /// Updates UserPreferences.ExplicitScore once per Accept (+1.5)
     /// or Reject (-1.5) decision, clamped to [-3.0, 3.0], without mutating ImplicitScore.
-    /// Phase 4.3B (Batch B8, ESC-11): Accept/Reject/Undo decisions do NOT touch LastInteractedAt —
+    /// Accept/Reject/Undo decisions do NOT touch LastInteractedAt —
     /// RECENCY semantics belong to genuine dashboard interaction events only.
     /// </summary>
     private async Task ApplyRecommendationExplicitFeedbackAsync(
@@ -1547,7 +1547,7 @@ public class RecommendationsController : ControllerBase
         var priorityMap = roleWidgetsRaw.ToDictionary(x => x.Widget.Id, x => x.Permission.RolePriorityOrder);
 
         // Compute P5 scores without creating spam batches if we already have one
-        // Phase 4.3B (Batch B5, ESC-05) + Pre-Pilot Patch (GAP-P1-02): thread session & condition
+        // Thread session & condition
         var batchResult = await _engine.GetOrGenerateRecommendationsAsync(
             userId: userId,
             roleId: effectiveRoleId,
@@ -1675,7 +1675,7 @@ public class RecommendationsController : ControllerBase
                     Height: h,
                     MinWidth: 3,
                     MinHeight: 2,
-                    // GAP-P1-06: Consistent with DashboardController.GetLayout (B8), D2 baseline does NOT auto-pin mandatory widgets
+                    // Consistent with DashboardController.GetLayout (B8), D2 baseline does NOT auto-pin mandatory widgets
                     IsPinned: false,
                     IsVisible: true,
                     DisplayOrder: order++,

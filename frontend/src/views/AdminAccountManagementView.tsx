@@ -33,6 +33,7 @@ export const AdminAccountManagementView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
+  const [hideDemoAccounts, setHideDemoAccounts] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
 
@@ -88,23 +89,46 @@ export const AdminAccountManagementView: React.FC = () => {
     setIsLoading(true);
     setErrorMessage(null);
     try {
+      const filteringDemoClientSide = hideDemoAccounts && !selectedStatus;
       const response = await adminAccountService.getAccounts({
         search: searchQuery.trim() || undefined,
         role: selectedRole || undefined,
         status: selectedStatus || undefined,
-        page,
-        pageSize
+        page: filteringDemoClientSide ? 1 : page,
+        pageSize: filteringDemoClientSide ? 100 : pageSize
       });
-      setAccounts(response.items || []);
-      setTotalItems(response.totalItems || 0);
-      setTotalPages(response.totalPages || 1);
+      const rawItems = response.items || [];
+      const statusRank: Record<string, number> = {
+        ACTIVE: 0,
+        INVITED: 1,
+        LOCKED: 2,
+        DEMO_DISABLED: 3
+      };
+      const filtered = filteringDemoClientSide
+        ? rawItems.filter(
+            a => a.status !== 'DEMO_DISABLED' && !a.isDemoAccount && !(a.email || '').endsWith('@synthetic.adaptivedashboard.local')
+          )
+        : rawItems;
+      const sorted = [...filtered].sort(
+        (a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9)
+      );
+      if (filteringDemoClientSide) {
+        const startIdx = (page - 1) * pageSize;
+        setAccounts(sorted.slice(startIdx, startIdx + pageSize));
+        setTotalItems(sorted.length);
+        setTotalPages(Math.max(1, Math.ceil(sorted.length / pageSize)));
+      } else {
+        setAccounts(sorted);
+        setTotalItems(response.totalItems || 0);
+        setTotalPages(response.totalPages || 1);
+      }
     } catch (err: unknown) {
       const msg = err instanceof ApiError ? err.message : 'Không thể tải danh sách tài khoản từ máy chủ.';
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery, selectedRole, selectedStatus, page, pageSize]);
+  }, [searchQuery, selectedRole, selectedStatus, hideDemoAccounts, page, pageSize]);
 
   useEffect(() => {
     if (activeTab === 'ACCOUNTS') {
@@ -554,7 +578,11 @@ export const AdminAccountManagementView: React.FC = () => {
               <select
                 value={selectedStatus}
                 onChange={e => {
-                  setSelectedStatus(e.target.value);
+                  const next = e.target.value;
+                  setSelectedStatus(next);
+                  if (next === 'DEMO_DISABLED') {
+                    setHideDemoAccounts(false);
+                  }
                   setPage(1);
                 }}
                 style={{
@@ -574,6 +602,39 @@ export const AdminAccountManagementView: React.FC = () => {
                 <option value="LOCKED">Đã khóa</option>
                 <option value="DEMO_DISABLED">Demo vô hiệu hóa</option>
               </select>
+
+              {/* Quick Toggle: Hide Demo / Synthetic Accounts */}
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 11px',
+                  borderRadius: '10px',
+                  border: `1px solid ${hideDemoAccounts && !selectedStatus ? '#bfdbfe' : 'var(--border-card)'}`,
+                  backgroundColor: hideDemoAccounts && !selectedStatus ? '#eff6ff' : 'var(--bg-card)',
+                  color: hideDemoAccounts && !selectedStatus ? '#1d4ed8' : 'var(--text-muted)',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  userSelect: 'none'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={hideDemoAccounts}
+                  onChange={e => {
+                    setHideDemoAccounts(e.target.checked);
+                    if (e.target.checked && selectedStatus === 'DEMO_DISABLED') {
+                      setSelectedStatus('');
+                    }
+                    setPage(1);
+                  }}
+                  style={{ accentColor: '#2563eb', cursor: 'pointer' }}
+                />
+                <span>Ẩn tài khoản Demo/Mẫu</span>
+              </label>
 
               <button
                 onClick={loadAccounts}
@@ -620,25 +681,30 @@ export const AdminAccountManagementView: React.FC = () => {
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid var(--border-card)', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '12px 14px' }}>Thành viên</th>
-                    <th style={{ padding: '12px 14px' }}>Mã định danh</th>
-                    <th style={{ padding: '12px 14px' }}>Vai trò</th>
-                    <th style={{ padding: '12px 14px' }}>Đơn vị / Khoa</th>
-                    <th style={{ padding: '12px 14px' }}>Trạng thái</th>
-                    <th style={{ padding: '12px 14px' }}>Ngày tạo</th>
-                    <th style={{ padding: '12px 14px', textAlign: 'right' }}>Thao tác</th>
+                    <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Thành viên</th>
+                    <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Mã định danh</th>
+                    <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Vai trò</th>
+                    <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', minWidth: '175px' }}>Đơn vị / Khoa</th>
+                    <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Trạng thái</th>
+                    <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Ngày tạo</th>
+                    <th style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
                   {accounts.map(acc => {
                     const roleBadge = getRoleBadge(acc.primaryRole);
                     const statusBadge = getStatusBadge(acc.status);
-                    const initials = (acc.fullName || 'U')
-                      .split(' ')
-                      .map(p => p[0])
-                      .slice(-2)
-                      .join('')
-                      .toUpperCase();
+                    const alphaWords = (acc.fullName || 'U')
+                      .trim()
+                      .split(/\s+/)
+                      .map(w => w.replace(/^[^A-Za-zÀ-ỹ]+/, ''))
+                      .filter(w => /^[A-Za-zÀ-ỹ]/.test(w));
+                    const initials =
+                      alphaWords.length === 0
+                        ? 'U'
+                        : alphaWords.length === 1
+                        ? alphaWords[0].slice(0, 2).toUpperCase()
+                        : (alphaWords[0][0] + alphaWords[alphaWords.length - 1][0]).toUpperCase();
 
                     return (
                       <tr key={acc.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
@@ -674,12 +740,12 @@ export const AdminAccountManagementView: React.FC = () => {
                         </td>
 
                         {/* Member / Student Code */}
-                        <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontWeight: 600, color: '#2563eb' }}>
+                        <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontWeight: 600, color: '#2563eb', whiteSpace: 'nowrap' }}>
                           {acc.participantCode || acc.userName || '—'}
                         </td>
 
                         {/* Role Badge */}
-                        <td style={{ padding: '12px 14px' }}>
+                        <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               display: 'inline-flex',
@@ -688,6 +754,7 @@ export const AdminAccountManagementView: React.FC = () => {
                               borderRadius: '9999px',
                               fontSize: '11.5px',
                               fontWeight: 700,
+                              whiteSpace: 'nowrap',
                               backgroundColor: roleBadge.bg,
                               color: roleBadge.color,
                               border: `1px solid ${roleBadge.border}`
@@ -698,37 +765,38 @@ export const AdminAccountManagementView: React.FC = () => {
                         </td>
 
                         {/* Department */}
-                        <td style={{ padding: '12px 14px', color: 'var(--text-body)', fontSize: '12.5px' }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--text-body)', fontSize: '12.5px', minWidth: '175px', lineHeight: 1.4 }}>
                           {acc.department || '—'}
                         </td>
 
                         {/* Status Badge */}
-                        <td style={{ padding: '12px 14px' }}>
+                        <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '5px',
-                              padding: '3px 9px',
+                              gap: '6px',
+                              padding: '4px 10px',
                               borderRadius: '9999px',
                               fontSize: '11.5px',
                               fontWeight: 700,
+                              whiteSpace: 'nowrap',
                               backgroundColor: statusBadge.bg,
                               color: statusBadge.color
                             }}
                           >
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: statusBadge.dot }} />
+                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: statusBadge.dot, flexShrink: 0 }} />
                             <span>{statusBadge.label}</span>
                           </span>
                         </td>
 
                         {/* Created Date */}
-                        <td style={{ padding: '12px 14px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                        <td style={{ padding: '12px 14px', fontSize: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                           {acc.createdAt ? new Date(acc.createdAt).toLocaleDateString('vi-VN') : '—'}
                         </td>
 
                         {/* Action Buttons */}
-                        <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        <td style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             {/* 1. Edit Button (Always available) */}
                             <button

@@ -29,7 +29,7 @@ public class PreferencesController : ControllerBase
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
 
-        // Phase 4.4 (QD-3c / V3-04): Block M5 preference profile leakage during controlled D0/D1/D2_OFF sessions
+        // Block M5 preference profile leakage during controlled D0/D1/D2_OFF sessions
         // for all non-ADMIN participants (including LEADERSHIP).
         if (roleCode != RoleCodes.Admin)
         {
@@ -114,7 +114,7 @@ public class PreferencesController : ControllerBase
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
 
-        // Phase 4.4 (QD-2): Block preference reset when an active controlled session has IsProfileFrozen == true
+        // Block preference reset when an active controlled session has IsProfileFrozen == true
         var participantCode = await _db.ExperimentSubjectMappings
             .AsNoTracking()
             .Where(m => m.UserId == userId)
@@ -297,7 +297,7 @@ public class WidgetsController : ControllerBase
 
         var nowUtc = DateTimeOffset.UtcNow;
 
-        // GAP-P1-01: Rapid API retry deduplication (within 2 seconds, identical feedback & widget)
+        // Rapid API retry deduplication (within 2 seconds, identical feedback & widget)
         var dedupCutoff = nowUtc.AddSeconds(-2);
         var recentDuplicate = await _db.WidgetFeedbacks
             .AsNoTracking()
@@ -346,12 +346,12 @@ public class WidgetsController : ControllerBase
         };
         _db.WidgetFeedbacks.Add(fb);
 
-        // BUG-P5-03 Fix: Include RoleId in UserPreferences lookup to match unique index (UserId, RoleId, WidgetId)
+        // Include RoleId in UserPreferences lookup to match unique index (UserId, RoleId, WidgetId)
         var pref = await _db.UserPreferences.FirstOrDefaultAsync(
             p => p.UserId == userId && p.RoleId == roleId && p.WidgetId == widget.Id,
             ct);
 
-        // GAP-P0-04: Never mutate UserPreferences.ExplicitScore when IsProfileFrozen == true (D2 EVALUATION)
+        // Never mutate UserPreferences.ExplicitScore when IsProfileFrozen == true (D2 EVALUATION)
         if (!isProfileFrozen)
         {
             if (pref == null)
@@ -361,7 +361,7 @@ public class WidgetsController : ControllerBase
                     ? Math.Clamp((initialExplicit.Value + 3.0) / 6.0, 0.0, 1.0)
                     : 0.5;
 
-                // GAP-P1-06: Do NOT set LastInteractedAt on explicit feedback (consistent with B8 ESC-11)
+                // Do NOT set LastInteractedAt on explicit feedback (consistent with B8 ESC-11)
                 pref = new UserPreference
                 {
                     Id = Guid.NewGuid(),
@@ -384,14 +384,14 @@ public class WidgetsController : ControllerBase
                 }
                 else
                 {
-                    // Phase 4.1 (P1-13): Idempotent explicit state update — repeated LIKE/DISLIKE/RATING
+                    // Idempotent explicit state update — repeated LIKE/DISLIKE/RATING
                     // sets the normalized explicit preference signal cleanly within [-3.0, 3.0] without
                     // double-counting or mutating ImplicitScore.
                     pref.ExplicitScore = Math.Clamp(explicitDelta, -3.0, 3.0);
                 }
 
                 pref.PreferenceScore = InteractionsController.ComputeCombinedPreferenceScore(pref.ImplicitScore, pref.ExplicitScore);
-                // GAP-P1-06: preserve LastInteractedAt (implicit-only recency clock for RECENCY_AWARE)
+                // Preserve LastInteractedAt (implicit-only recency clock for RECENCY_AWARE)
                 pref.UpdatedAt = nowUtc;
             }
         }

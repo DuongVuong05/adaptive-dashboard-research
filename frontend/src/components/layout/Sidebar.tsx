@@ -17,7 +17,7 @@ import { useDashboard } from '../../context/DashboardContext';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardMode } from '../../types';
 
-// ĐỢT A (A6): các menu phụ hiển thị dữ liệu mock (RoleSubView) bị khóa khi đang có phiên
+// Các menu phụ hiển thị dữ liệu mock (RoleSubView) bị khóa khi đang có phiên
 // thực nghiệm — người tham gia chỉ thao tác trên màn hình Tổng quan.
 const EXPERIMENT_LOCKED_MENUS: Record<string, string[]> = {
   LEADERSHIP: ['Thống kê đào tạo', 'Quản lý khoa/lớp', 'Báo cáo'],
@@ -78,7 +78,7 @@ export const Sidebar: React.FC = () => {
   };
 
   const handleModeChange = (mode: DashboardMode) => {
-    // Phase 4.3B (Batch B1, ESC-01): mode switch is gated by the experiment when a controlled
+    // Mode switch is gated by the experiment when a controlled
     // session is active — only the server-assigned current condition is allowed.
     const applied = requestDashboardMode(mode);
     if (applied) {
@@ -145,22 +145,32 @@ export const Sidebar: React.FC = () => {
         }}
         title={`Tài khoản xác thực: ${currentUser.name} (${currentUser.roleLabel})`}
       >
-        <img
-          src={currentUser.avatarUrl}
-          alt={currentUser.name}
-          onError={e => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="%230284c7"><circle cx="12" cy="12" r="12" fill="%23e0f2fe"/><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="%230284c7"/></svg>';
-          }}
+        <div
+          aria-label={currentUser.name}
           style={{
             width: '38px',
             height: '38px',
             borderRadius: '50%',
-            objectFit: 'cover',
             flexShrink: 0,
-            border: '1.5px solid rgba(255, 255, 255, 0.4)'
+            border: '1.5px solid rgba(255, 255, 255, 0.55)',
+            backgroundColor: 'rgba(255, 255, 255, 0.22)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '13.5px',
+            fontWeight: 800,
+            letterSpacing: '0.03em',
+            userSelect: 'none'
           }}
-        />
+        >
+          {(() => {
+            const parts = (currentUser.name || 'U').trim().split(/\s+/).filter(Boolean);
+            if (parts.length === 0) return 'U';
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+          })()}
+        </div>
         {!isSidebarCollapsed && (
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
@@ -208,7 +218,7 @@ export const Sidebar: React.FC = () => {
         {menuItems.map((item, idx) => {
           const Icon = item.icon;
           const isActive = activeMenu === item.label;
-          // ĐỢT A (A6): khóa các menu phụ hiển thị dữ liệu mock (RoleSubView) khi đang có phiên
+          // Khóa các menu phụ hiển thị dữ liệu mock (RoleSubView) khi đang có phiên
           // thực nghiệm — người tham gia chỉ thao tác trên màn hình Tổng quan.
           const isLocked =
             hasActiveExperimentSession &&
@@ -297,7 +307,7 @@ export const Sidebar: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: isSidebarCollapsed ? '6px' : '10px' }}>
             {(['D0', 'D1', 'D2'] as DashboardMode[]).map(m => {
               const isChecked = dashboardMode === m;
-              // Phase 4.3B (Batch B1, ESC-01): during a controlled session, only the
+              // During a controlled session, only the
               // server-assigned condition's mode can be selected.
               const isLockedByExperiment = experimentModeControlled && m !== experimentSessionLayoutMode;
               const lockTitle =

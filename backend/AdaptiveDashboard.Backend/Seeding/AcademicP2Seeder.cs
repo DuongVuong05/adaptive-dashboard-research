@@ -793,7 +793,7 @@ WHERE ""UserName"" IN ('sysadmin', 'leader.demo', 'lecturer1.demo', 'lecturer2.d
         HashSet<string> PendingA2Courses);
 
     /// <summary>
-    /// Phase 4.2B (Batch D / DEC-03): Idempotently seeds:
+    /// Idempotently seeds:
     /// 1) 3 synthetic at-risk students in CNTTK23M (SYN2450001..003) satisfying W08 WARNING + attendance < 80% + score < 4.0.
     /// 2) 3 synthetic students in KTPMK23A (SYN2451001..003) + schedules so W04 class comparison is non-degenerate.
     /// 3) Unique a2 assignment DueDates & differentiated PENDING submission statuses for W05/W06/W11.

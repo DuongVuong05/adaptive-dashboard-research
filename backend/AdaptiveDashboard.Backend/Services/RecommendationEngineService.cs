@@ -60,7 +60,7 @@ public class RecommendationEngineService
     public const string DefaultWeightsVersion = "QD2-W_BASE-v1.0";
 
     /// <summary>
-    /// Phase 4.4 (QD-3b / PA2): Unified MatchIndex derived strictly from S_stored = RoundToEven(S_raw, 4)
+    /// Unified MatchIndex derived strictly from S_stored = RoundToEven(S_raw, 4)
     /// without any artificial 50% floor. Identical across generation and reuse branches.
     /// </summary>
     public static int ComputeMatchIndex(double storedScore) =>
@@ -277,7 +277,7 @@ public class RecommendationEngineService
                     double daysElapsed = c.LastInteractedAt.HasValue
                         ? Math.Max(0.0, (referenceTimeUtc - c.LastInteractedAt.Value.ToUniversalTime()).TotalDays)
                         : 0.0;
-                    // Phase 4.2B (Batch B): Neutral decayFactor = 1.0 when LastInteractedAt is null (avoids treating missing timestamp as infinite decay).
+                    // Neutral decayFactor = 1.0 when LastInteractedAt is null (avoids treating missing timestamp as infinite decay).
                     // For cold-start rows with i == 0, iDecayed remains 0.0.
                     double decayFactor = c.LastInteractedAt.HasValue
                         ? Math.Exp(-RecencyDecayLambda * daysElapsed)
@@ -342,7 +342,7 @@ public class RecommendationEngineService
         for (int idx = 0; idx < ordered.Count; idx++)
         {
             var item = ordered[idx];
-            // Phase 4.4 (QD-3b): S_stored = RoundToEven(S_raw, 4); MatchIndex = RoundToEven(Clamp(S_stored * 100, 0, 100), 0)
+            // S_stored = RoundToEven(S_raw, 4); MatchIndex = RoundToEven(Clamp(S_stored * 100, 0, 100), 0)
             double storedScore = Math.Round(item.FinalScore, 4, MidpointRounding.ToEven);
             int matchPct = ComputeMatchIndex(storedScore);
             results.Add(new ComputedWidgetRecommendation(
@@ -423,7 +423,7 @@ public class RecommendationEngineService
             : (latestPrefUpdate ?? latestInteractionTime);
 
         // Reuse existing PENDING batch if no new interactions/preferences occurred since it was generated.
-        // Pre-Pilot Patch (GAP-P1-02): when inside an experiment condition (e.g. D2_OFF vs D2_ON),
+        // When inside an experiment condition (e.g. D2_OFF vs D2_ON),
         // NEVER reuse a PENDING batch from a different DashboardCondition — prevents cross-condition
         // batch bleeding across D2_OFF -> D2_ON while preserving out-of-session backfill (B5_02).
         if (!forceRefresh)
@@ -465,7 +465,7 @@ public class RecommendationEngineService
 
                 if (existingBatchItems.Count > 0)
                 {
-                    // Phase 4.3B (Batch B5, ESC-05) + Pre-Pilot Patch (GAP-P1-02): backfill session
+                    // Backfill session
                     // and condition linkage on a reused out-of-session PENDING batch.
                     if (experimentSessionId.HasValue &&
                         existingBatchItems.Any(r => r.ExperimentSessionId == null || (normCondition != null && r.DashboardCondition == null)))
@@ -503,7 +503,7 @@ public class RecommendationEngineService
                             // Ignore malformed metadata
                         }
 
-                        // Phase 4.4 (QD-3b / W3-1 fix): read ContextMetadata.matchPercentage first;
+                        // Read ContextMetadata.matchPercentage first;
                         // fallback to identical ComputeMatchIndex(RoundToEven(r.Score, 4)) with NO 50% floor.
                         double storedScore = Math.Round(r.Score, 4, MidpointRounding.ToEven);
                         int matchPct = storedMatchPct ?? ComputeMatchIndex(storedScore);
@@ -560,7 +560,7 @@ public class RecommendationEngineService
             .ToDictionaryAsync(x => x.WidgetId, ct);
 
         // Load role-wide interaction counts for Popularity algorithm.
-        // Phase 4.3B (Batch B8, ESC-08): the popularity signal must be CLEAN — meta-UI events
+        // The popularity signal must be CLEAN — meta-UI events
         // (shared source list: InteractionsController.IsMetaUiAction) and LIKE/DISLIKE explicit
         // feedback are excluded. Filtered in memory so the meta-UI definition stays a single
         // source of truth (no SQL duplication that could drift).
@@ -602,7 +602,7 @@ public class RecommendationEngineService
                 LastInteractedAt: lastInteracted);
         }).ToList();
 
-        // Phase 1.5 + Phase 4.4 (QD3-07): Cold-Start Safety Rule.
+        // Cold-Start Safety Rule.
         // In controlled sessions (enforceControlledColdStart == true), forceRefresh CANNOT bypass cold-start guard.
         bool isBehaviorAdaptiveAlg = algCode is "A1" or "A2" or "A3" or "RECENCY_AWARE";
         if ((!forceRefresh || enforceControlledColdStart) && isBehaviorAdaptiveAlg && IsColdStartUser(candidates))

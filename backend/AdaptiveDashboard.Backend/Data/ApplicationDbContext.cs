@@ -229,7 +229,7 @@ public class ApplicationDbContext : IdentityDbContext<
             entity.HasIndex(i => new { i.SessionId, i.OccurredAt, i.ClientSequence })
                 .HasDatabaseName("IX_UserInteractions_Session_Order");
 
-            // Phase 4.2B (Batch E): Partial unique index preventing concurrent ClientSequence duplicate inserts
+            // Partial unique index preventing concurrent ClientSequence duplicate inserts
             entity.HasIndex(i => new { i.UserId, i.SessionId, i.ClientSequence })
                 .IsUnique()
                 .HasFilter("\"ClientSequence\" IS NOT NULL")

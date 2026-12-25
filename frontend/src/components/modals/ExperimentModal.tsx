@@ -210,7 +210,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   const [isExporting, setIsExporting] = useState(false);
 
   // P7.2 Survey form state
-  // ĐỢT A (A2): khởi tạo "chưa trả lời" (null) cho toàn bộ 21 mục — không có giá trị mặc định
+  // Khởi tạo "chưa trả lời" (null) cho toàn bộ 21 mục — không có giá trị mặc định
   // ảo; người tham gia buộc phải trả lời đủ 21/21 mới được gửi khảo sát.
   const [susAnswers, setSusAnswers] = useState<SusAnswersDto>({
     q1: null,
@@ -248,7 +248,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   const [surveyError, setSurveyError] = useState<string | null>(null);
   const [surveySuccessMsg, setSurveySuccessMsg] = useState<string | null>(null);
 
-  // ĐỢT A (A2): đưa toàn bộ khảo sát về trạng thái "chưa trả lời" (dùng khi mở điều kiện mới).
+  // Đưa toàn bộ khảo sát về trạng thái "chưa trả lời" (dùng khi mở điều kiện mới).
   const resetSurveyAnswers = () => {
     setSusAnswers({ q1: null, q2: null, q3: null, q4: null, q5: null, q6: null, q7: null, q8: null, q9: null, q10: null });
     setNasaAnswers({
@@ -280,17 +280,17 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   );
 
   const isControlledProtocol = Boolean(surveyStatus?.controlledProtocolActive);
-  // Phase 4.3B (Batch B1, ESC-01/M-7): during controlled sessions, every experiment payload
+  // During controlled sessions, every experiment payload
   // (startTask / completeTask / survey) carries the SERVER's current condition — the
   // client-selected condition is never trusted. Outside controlled protocol, keep free choice.
   const effectiveCondition: ExperimentConditionCode =
     isControlledProtocol && surveyStatus?.currentCondition
       ? surveyStatus.currentCondition
       : selectedCondition;
-  // Phase 4.4 (B5 / F3-08): LEADERSHIP participants follow the controlled protocol (only ADMIN is coordinator).
+  // LEADERSHIP participants follow the controlled protocol (only ADMIN is coordinator).
   const isCoordinatorRole = false;
 
-  // Phase 4.3B (Batch B2, ESC-04/M-5): D2 LEARNING phase countdown. The server is the source of
+  // D2 LEARNING phase countdown. The server is the source of
   // truth for the gate — the UI only displays the stage and disables the freeze button until
   // MinLearningSeconds have elapsed since D2LearningStartedAt.
   const minLearningSeconds = surveyStatus?.minLearningSeconds ?? 180;
@@ -355,7 +355,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
     setSurveyError(null);
     setConflictDetails(null);
     try {
-      // BUG-BG-02 fix: resolve active condition BEFORE fetching tasks so M1 condition-specific
+      // Resolve active condition BEFORE fetching tasks so M1 condition-specific
       // task variants are never overwritten by an unconditioned getTasks() call.
       const statusDto = await experimentService.getMySurveyStatus();
       setParticipantCode(statusDto.participantCode || 'SUBJ_USER');
@@ -457,7 +457,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
   }, [isRunning, elapsedMs]);
 
   // Live preview of standard SUS (0..100), Raw NASA-TLX (0..100), and Trust Score (1..5)
-  // ĐỢT A (A2): chỉ tính/hiển thị điểm khi phần tương ứng đã trả lời ĐỦ — nếu chưa đủ thì null.
+  // Chỉ tính/hiển thị điểm khi phần tương ứng đã trả lời ĐỦ — nếu chưa đủ thì null.
   const previewScores = useMemo(() => {
     const susVals = [
       susAnswers.q1,
@@ -518,7 +518,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
     };
   }, [susAnswers, nasaAnswers, trustAnswers]);
 
-  // ĐỢT A (A2): chặn gửi khi chưa trả lời đủ 21/21 mục + liệt kê mục còn thiếu.
+  // Chặn gửi khi chưa trả lời đủ 21/21 mục + liệt kê mục còn thiếu.
   const isSurveyComplete =
     previewScores.susComplete && previewScores.nasaComplete && previewScores.trustComplete;
   const surveyMissingItems = useMemo(() => {
@@ -542,7 +542,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       return;
     }
 
-    // ĐỢT A (A4): chỉ đếm các hành động khai thác dữ liệu thật theo DEC-02
+    // Chỉ đếm các hành động khai thác dữ liệu thật theo DEC-02
     // (CLICK / FILTER / SEARCH) — bỏ qua PIN/HIDE/MOVE/RESIZE để clickCount phản ánh
     // đúng chi phí thao tác của tác vụ.
     const handleDashboardInteraction = (event: Event) => {
@@ -611,9 +611,9 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       setSubmittedSurveyDetail(null);
       setIsConfirmingSubmit(false);
       setActiveExperimentTaskId(null);
-      // ĐỢT A (A2): reset toàn bộ 21 mục khảo sát về "chưa trả lời" cho điều kiện mới.
+      // Reset toàn bộ 21 mục khảo sát về "chưa trả lời" cho điều kiện mới.
       resetSurveyAnswers();
-      // ĐỢT A (A5): về tab TASKS để người tham gia không đứng nhầm ở tab Khảo sát.
+      // Về tab TASKS để người tham gia không đứng nhầm ở tab Khảo sát.
       setActiveTab('TASKS');
       setSurveySuccessMsg(`Đã chuyển sang điều kiện kế tiếp: ${nextCond}.`);
     } catch (err: unknown) {
@@ -644,9 +644,9 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
       setSelectedCondition(assignedCond);
       setDashboardMode(newSess.layoutMode || toLayoutDashboardMode(assignedCond));
       setSubmittedSurveyDetail(null);
-      // ĐỢT A (A2): khảo sát của phiên mới bắt đầu ở trạng thái "chưa trả lời".
+      // Khảo sát của phiên mới bắt đầu ở trạng thái "chưa trả lời".
       resetSurveyAnswers();
-      // ĐỢT A (A5): bắt đầu phiên mới ở tab TASKS.
+      // Bắt đầu phiên mới ở tab TASKS.
       setActiveTab('TASKS');
       setIsConfirmingSubmit(false);
       setActiveTask(null);
@@ -746,7 +746,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
 
   const handleSubmitSurvey = async () => {
     if (!sessionId || isSessionAborted || isSelectedConditionSurveySubmitted) return;
-    // ĐỢT A (A2): chặn cứng việc gửi khảo sát chưa trả lời đủ 21/21 mục.
+    // Chặn cứng việc gửi khảo sát chưa trả lời đủ 21/21 mục.
     if (!isSurveyComplete) {
       setSurveyError(
         `Chưa trả lời đủ khảo sát: ${surveyMissingItems.join(' • ')}. Vui lòng hoàn thành trước khi gửi.`
@@ -821,7 +821,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
     }
   };
 
-  // Phase 4.3B (Pilot readiness): participants can abort an IN_PROGRESS session so D-13a
+  // Participants can abort an IN_PROGRESS session so D-13a
   // (no double IN_PROGRESS sessions) never leaves them stuck after a technical failure.
   const handleAbortSession = async () => {
     if (!sessionId || isSessionAborted || isSessionCompleted) return;
@@ -850,7 +850,6 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
     try {
       await experimentService.downloadMetricsCsv('results');
     } catch (err) {
-      console.debug('[ExperimentModal] CSV export handled:', err);
     } finally {
       setIsExporting(false);
     }
@@ -1665,7 +1664,7 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
                     </button>
                     <button
                       onClick={() => {
-                        // Phase 4.3B (Batch B9, ESC-10): canceling a task must clear the active
+                        // Canceling a task must clear the active
                         // experiment task id so later interactions are not attached to a stale task.
                         setIsRunning(false);
                         setActiveTask(null);

@@ -173,20 +173,29 @@ export const UserProfileDesk: React.FC = () => {
               backgroundColor: '#f1f5f9'
             }}
           >
-            <img
-              src={data.avatarUrl}
-              alt={currentUser.name}
-              onError={e => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="%232563eb"><circle cx="12" cy="12" r="12" fill="%23eff6ff"/><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="%232563eb"/></svg>';
-              }}
+            <div
+              aria-label={currentUser.name}
               style={{
                 width: '100%',
                 height: '100%',
-                objectFit: 'cover',
-                display: 'block'
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                color: '#1d4ed8',
+                fontSize: '64px',
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                userSelect: 'none'
               }}
-            />
+            >
+              {(() => {
+                const parts = (currentUser.name || 'U').trim().split(/\s+/).filter(Boolean);
+                if (parts.length === 0) return 'U';
+                if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+                return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+              })()}
+            </div>
           </div>
 
           {/* Huy hiệu đỏ dấu + trên góc trái chuẩn theo ảnh mẫu */}

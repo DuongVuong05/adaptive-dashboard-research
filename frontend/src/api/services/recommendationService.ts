@@ -62,7 +62,7 @@ export const recommendationService = {
     });
   },
 
-  // Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): 10-field Impression Telemetry API
+  // 10-field Impression Telemetry API
   async recordImpressionEvent(payload: {
     eventId: string;
     experimentSessionId: string;

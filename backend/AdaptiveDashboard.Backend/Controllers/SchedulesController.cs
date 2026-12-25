@@ -46,7 +46,7 @@ public class SchedulesController : ControllerBase
                 .Include(st => st.AcademicClass)
                 .FirstOrDefaultAsync(st => st.UserId == userId, ct);
 
-            // Phase 4.1 (P1-06 / B-16): Fail-closed when a STUDENT account has no Student profile.
+            // Fail-closed when a STUDENT account has no Student profile.
             // Never fall through to return all students' schedules.
             if (student == null)
             {

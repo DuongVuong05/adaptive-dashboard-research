@@ -396,7 +396,7 @@ public class DashboardController : ControllerBase
 
         if (layout == null)
         {
-            // Phase 4.3B (Batch B8, ESC-08): D2 baseline does NOT pin mandatory widgets —
+            // D2 baseline does NOT pin mandatory widgets —
             // consistent with D0/D1 baselines. Only affects newly created baselines;
             // previously saved layouts are untouched.
             var initialItems = BuildBaselineItemsForRole(roleWidgets, pinMandatory: false);
@@ -613,7 +613,7 @@ public class DashboardController : ControllerBase
             idx++;
         }
 
-        // BUG-P6-04 Fix: Verify all mandatory widgets for this role are present in the layout
+        // Verify all mandatory widgets for this role are present in the layout
         var mandatoryPermitted = permittedWidgets.Where(x => x.Permission.IsMandatoryForRole).ToList();
         foreach (var mand in mandatoryPermitted)
         {
@@ -1959,7 +1959,7 @@ public class DashboardController : ControllerBase
         string roleCode,
         CancellationToken ct)
     {
-        // Phase 4.4 (B5 / F3-08): Only ADMIN bypasses controlled-session lock so LEADERSHIP participants are properly locked.
+        // Only ADMIN bypasses controlled-session lock so LEADERSHIP participants are properly locked.
         if (roleCode == RoleCodes.Admin)
         {
             return null;

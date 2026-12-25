@@ -43,7 +43,7 @@ public class ExperimentsController : ControllerBase
             : ExperimentPhases.Main;
     }
 
-    // Phase 4.3B (Batch B2, ESC-04/M-5): minimum LEARNING duration before D2 profile freeze.
+    // Minimum LEARNING duration before D2 profile freeze.
     // Configurable via ExperimentSettings:MinLearningSeconds (GVHD-approved default: 180s = 3 phút).
     private int GetConfiguredMinLearningSeconds()
         => Math.Max(0, _configuration?.GetValue<int>("ExperimentSettings:MinLearningSeconds", 180) ?? 180);
@@ -225,7 +225,7 @@ public class ExperimentsController : ControllerBase
         };
 
         _db.ExperimentSubjectMappings.Add(mapping);
-        // ĐỢT A (A1): tuyệt đối không tự cấp ResearchConsent — đồng thuận nghiên cứu chỉ được
+        // Tuyệt đối không tự cấp ResearchConsent — đồng thuận nghiên cứu chỉ được
         // ghi nhận qua PUT /api/auth/consent (ConsentModal). Chỉ gán mã ẩn danh nếu chưa có.
         if (user != null && string.IsNullOrWhiteSpace(user.AnonymizedSubjectCode))
         {
@@ -271,7 +271,7 @@ public class ExperimentsController : ControllerBase
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
 
-        // ĐỢT A (A1): fail-closed — chặn tạo phiên khi người tham gia chưa đồng ý nghiên cứu
+        // Fail-closed — chặn tạo phiên khi người tham gia chưa đồng ý nghiên cứu
         // (ResearchConsent chỉ được bật qua PUT /api/auth/consent từ phiếu Informed Consent).
         var consentingUser = await _db.Users.AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == userId, ct);
@@ -353,7 +353,7 @@ public class ExperimentsController : ControllerBase
                 D2Stage = ExperimentD2Stages.Learning,
                 IsProfileFrozen = false,
                 D2ExplanationOrder = d2ExplanationOrder,
-                // Phase 4.3B (Batch B2, ESC-04/M-5): sessions starting directly at a D2 condition
+                // Sessions starting directly at a D2 condition
                 // begin the LEARNING clock immediately.
                 D2LearningStartedAt = ExperimentControlService.IsD2Condition(currentCondition)
                     ? sessionNow
@@ -415,7 +415,7 @@ public class ExperimentsController : ControllerBase
                 D2Stage = ExperimentD2Stages.Learning,
                 IsProfileFrozen = false,
                 D2ExplanationOrder = d2ExplanationOrder,
-                // Phase 4.3B (Batch B2, ESC-04/M-5): sessions starting directly at a D2 condition
+                // Sessions starting directly at a D2 condition
                 // begin the LEARNING clock immediately.
                 D2LearningStartedAt = ExperimentControlService.IsD2Condition(currentCondition)
                     ? sessionNow
@@ -492,7 +492,7 @@ public class ExperimentsController : ControllerBase
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
 
-        // P0-6: For LECTURER accounts with assigned/provisioned courses (e.g. isolated L<tag>_01..05),
+        // For LECTURER accounts with assigned/provisioned courses (e.g. isolated L<tag>_01..05),
         // dynamically resolve course multiple-choice options so Widget UI, Modal options, and
         // ExperimentAnswerValidationService stay 100% aligned.
         List<ExperimentAnswerValidationService.AnswerOptionDto>? lecturerCourseOptions = null;
@@ -555,7 +555,7 @@ public class ExperimentsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.2B (Batch D / DEC-03): Records authoritative server-side StartedAt timestamp for a task in a condition.
+    /// Records authoritative server-side StartedAt timestamp for a task in a condition.
     /// Returns 409 Conflict if the task is already completed & locked for that condition.
     /// </summary>
     [Authorize(Roles = "LEADERSHIP,LECTURER,STUDENT,ADMIN")]
@@ -602,7 +602,7 @@ public class ExperimentsController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy tác vụ thực nghiệm '{taskCode}'." });
         }
 
-        // Phase 4.3B (Batch B1, ESC-01/F10): trong phiên controlled, participant không được
+        // Trong phiên controlled, participant không được
         // chọn điều kiện — server luôn dùng session.CurrentCondition; giá trị client khác → 409.
         // Ngoại lệ researcher/coordinator (ADMIN/LEADERSHIP) giữ quyền override có chủ đích.
         bool enforceControlled = IsControlledProtocolEnforced();
@@ -746,7 +746,7 @@ public class ExperimentsController : ControllerBase
         }
 
         var task = await ResolveTaskByCodeOrAliasAsync(request.TaskCode, ct);
-        // Phase 4.3B (Batch B7, ESC-14): sync with StartTask — submitting a task of another
+        // Sync with StartTask — submitting a task of another
         // role MUST return 404 NotFound (no existence leak, no cross-role submission).
         if (task == null || task.RoleId != effectiveRoleId)
         {
@@ -859,7 +859,7 @@ public class ExperimentsController : ControllerBase
                 : request.IsSuccessful;
         }
 
-        // Phase 4.3B (Batch B7, ESC-07): a submit without the authoritative server-side
+        // A submit without the authoritative server-side
         // StartedAt (StartTask was never called) is rejected — no client timing fallback.
         if (existingResult?.StartedAt == null)
         {
@@ -892,7 +892,7 @@ public class ExperimentsController : ControllerBase
 
         var interactionCount = taskWindowInteractions.Count(m => !InteractionsController.IsMetaUiAction(m));
 
-        // GAP-P1-06: Scope RecommendationAcceptedCount to the current DashboardCondition so D0/D1
+        // Scope RecommendationAcceptedCount to the current DashboardCondition so D0/D1
         // never inherit D2 accepts and D2_OFF / D2_ON remain strictly separated.
         var acceptedCount = await _db.RecommendationFeedbacks
             .AsNoTracking()
@@ -914,7 +914,7 @@ public class ExperimentsController : ControllerBase
                 DashboardCondition = condition,
                 ConditionSequenceIndex = sequenceIndex,
                 DurationMs = Math.Max(0, durationMs),
-                // Phase 4.3B (Batch B7, ESC-07): completion is decided by the submit action itself
+                // Completion is decided by the submit action itself
                 IsCompleted = true,
                 IsSuccessful = isSuccess,
                 SubmittedAnswer = cleanSubmittedAnswer,
@@ -1017,7 +1017,7 @@ public class ExperimentsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.2B (Batch D / W2-Q3): Admin-only idempotent provisioning of standardized synthetic
+    /// Admin-only idempotent provisioning of standardized synthetic
     /// academic benchmark data for real LECTURER (isolated benchmark class preserving 100% RBAC)
     /// or STUDENT (5 distinct-score courses + 2 PENDING assignments in CNTTK23M) experiment accounts.
     /// </summary>
@@ -1403,7 +1403,7 @@ public class ExperimentsController : ControllerBase
             });
         }
 
-        // Phase 4.3B (Batch B4, ESC-03): never expose explanationText while the session is at D2_OFF
+        // Never expose explanationText while the session is at D2_OFF
         // (participant AND researcher views alike). The DB still stores the reason.
         bool explanationsVisible = ExperimentControlService.ResolveShowExplanationsForCondition(
             session.CurrentCondition,
@@ -1941,7 +1941,7 @@ public class ExperimentsController : ControllerBase
     /// Explicitly completes an experiment session after verifying strict participant ownership.
     /// </summary>
     /// <summary>
-    /// Phase 4.2B (Batch C): Transitions D2 from LEARNING -> EVALUATION by freezing UserPreferences
+    /// Transitions D2 from LEARNING -> EVALUATION by freezing UserPreferences
     /// (IsProfileFrozen = true) so D2_OFF and D2_ON evaluate the exact same frozen preference profile & A3 ranking.
     /// </summary>
     [Authorize(Roles = "LEADERSHIP,LECTURER,STUDENT,ADMIN")]
@@ -1982,7 +1982,7 @@ public class ExperimentsController : ControllerBase
             });
         }
 
-        // Phase 4.3B (Batch B2, ESC-04/M-5): the D2 profile can only be frozen after the LEARNING
+        // The D2 profile can only be frozen after the LEARNING
         // phase — (1) current condition must be a D2 condition, (2) stage must still be LEARNING,
         // (3) the configured minimum learning duration must have elapsed. Server is the source of truth.
         if (!ExperimentControlService.IsD2Condition(session.CurrentCondition))
@@ -2047,7 +2047,7 @@ public class ExperimentsController : ControllerBase
         session.ProfileFrozenAt ??= now;
         session.WeightsVersion = RecommendationEngineService.DefaultWeightsVersion;
 
-        // Phase 4.4 (B3 / QD-2 PA-D): Persist immutable FrozenProfileSnapshotJson (R_E_snapshot + WeightsVersion)
+        // Persist immutable FrozenProfileSnapshotJson (R_E_snapshot + WeightsVersion)
         var rolePermissions = await _db.WidgetRolePermissions
             .AsNoTracking()
             .Include(p => p.Widget)
@@ -2105,12 +2105,12 @@ public class ExperimentsController : ControllerBase
     }
 
     /// <summary>
-    /// Phase 4.2B (Batch C / DEC-04 & DEC-05): Advances session.CurrentCondition strictly to the next
+    /// Advances session.CurrentCondition strictly to the next
     /// condition in ConditionOrder ONLY after all required tasks and the survey for the current condition are complete.
     /// Automatically synchronizes ShowExplanations when entering D2_OFF or D2_ON.
     /// </summary>
     /// <summary>
-    /// Phase 4.3B — Pilot readiness (B11): abort an IN_PROGRESS session (e.g., technical failure
+    /// Pilot readiness (B11): abort an IN_PROGRESS session (e.g., technical failure
     /// mid-run). Without this, D-13a (no double IN_PROGRESS sessions) would block the participant
     /// from ever starting a new session after abandoning one. Owner-only, idempotent.
     /// </summary>
@@ -2259,7 +2259,7 @@ public class ExperimentsController : ControllerBase
         session.CurrentCondition = nextCond;
         session.ShowExplanations = ExperimentControlService.ResolveShowExplanationsForCondition(nextCond, session.ShowExplanations);
 
-        // Phase 4.3B (Batch B2, ESC-04/M-5): entering the FIRST D2 condition starts a fresh
+        // Entering the FIRST D2 condition starts a fresh
         // LEARNING phase — stage resets to LEARNING, profile unfreezes, and the learning clock
         // restarts. Moving between D2_OFF/D2_ON keeps the phase (already inside D2).
         if (ExperimentControlService.IsD2Condition(nextCond) &&
@@ -2375,7 +2375,7 @@ public class ExperimentsController : ControllerBase
 
         if (!readiness.CanComplete)
         {
-            // Phase 4.3B (Batch B9, ESC-10): message reflects the session's actual ConditionOrder
+            // Message reflects the session's actual ConditionOrder
             // (3-condition legacy vs 4-condition controlled) instead of a hardcoded "3 điều kiện".
             var requiredCondsForMessage = completeReqConds.Count > 0 ? completeReqConds : RequiredExperimentConditions;
             var condListText = string.Join(", ", requiredCondsForMessage);
@@ -2614,7 +2614,7 @@ public class ExperimentsController : ControllerBase
             normalizedCondition = parsedCond;
         }
 
-        // ĐỢT A (A1): endpoint GET phải 100% read-only — tuyệt đối không tạo ExperimentSubjectMapping
+        // Endpoint GET phải 100% read-only — tuyệt đối không tạo ExperimentSubjectMapping
         // và không tự cấp ResearchConsent (mapping chỉ được tạo từ StartSession sau khi đã đồng ý).
         var mapping = await _db.ExperimentSubjectMappings.AsNoTracking()
             .FirstOrDefaultAsync(m => m.UserId == userId, ct);
@@ -2650,7 +2650,7 @@ public class ExperimentsController : ControllerBase
                 currentCondition = "D2",
                 experimentPhase = ExperimentPhases.Main,
                 showExplanations = true,
-                // Phase 4.3B (Batch B2): no session -> no D2 learning clock, but expose the
+                // No session -> no D2 learning clock, but expose the
                 // configured minimum so the UI can prepare the countdown.
                 d2LearningStartedAt = (string?)null,
                 minLearningSeconds = GetConfiguredMinLearningSeconds(),
@@ -2745,7 +2745,7 @@ public class ExperimentsController : ControllerBase
             d2Stage = latestSession.D2Stage,
             isProfileFrozen = latestSession.IsProfileFrozen,
             profileFrozenAt = latestSession.ProfileFrozenAt?.ToString("o"),
-            // Phase 4.3B (Batch B2, ESC-04/M-5): expose the learning clock so the UI can show
+            // Expose the learning clock so the UI can show
             // the LEARNING countdown and enable the freeze button only when the time is up.
             d2LearningStartedAt = latestSession.D2LearningStartedAt?.ToString("o"),
             minLearningSeconds = GetConfiguredMinLearningSeconds(),
@@ -2778,7 +2778,7 @@ public class ExperimentsController : ControllerBase
             return string.Empty;
         }
 
-        // Phase 4.4 (Đợt C): Neutralize CSV Formula Injection (OWASP) for leading =, +, -, @, \t, \r
+        // Neutralize CSV Formula Injection (OWASP) for leading =, +, -, @, \t, \r
         string sanitized = value;
         char firstChar = sanitized[0];
         if (firstChar is '=' or '+' or '-' or '@' or '\t' or '\r')
@@ -2851,7 +2851,7 @@ public class ExperimentsController : ControllerBase
 
         var allPhaseSessions = await sessionsQuery.ToListAsync(ct);
 
-        // GAP-P0-06: Identify ADMIN and demo participant codes strictly server-side (zero PII exported)
+        // Identify ADMIN and demo participant codes strictly server-side (zero PII exported)
         // so primary research exports exclude ADMIN/demo/ABORTED/IN_PROGRESS sessions by default.
         var allParticipantCodes = allPhaseSessions
             .Select(s => s.ParticipantCode)
@@ -2911,7 +2911,7 @@ public class ExperimentsController : ControllerBase
         var sessionIds = sessions.Select(s => s.Id).ToHashSet();
         var sessionMap = sessions.ToDictionary(s => s.Id);
 
-        // GAP-P0-06: Load condition-specific surveys for included sessions BEFORE projecting results
+        // Load condition-specific surveys for included sessions BEFORE projecting results
         // so each result row receives ONLY the SUS/NASA-TLX/TrustScore of its own DashboardCondition.
         var surveysRaw = sessionIds.Count == 0
             ? new List<ExperimentSurveyResponse>()
@@ -3036,7 +3036,7 @@ public class ExperimentsController : ControllerBase
             };
         }).ToList();
 
-        // GAP-P0-06: ALWAYS enforce f.SessionId != null && sessionIds.Contains(f.SessionId.Value)
+        // ALWAYS enforce f.SessionId != null && sessionIds.Contains(f.SessionId.Value)
         // even when normPhase == null so out-of-experiment / excluded-session feedbacks never leak.
         var explanationFeedbackRows = sessionIds.Count == 0
             ? []
@@ -3215,7 +3215,7 @@ public class ExperimentsController : ControllerBase
             .OrderByDescending(x => x.totalCount)
             .ToList();
 
-        // GAP-P1-06: Separate meta-UI / widget-less auto-VIEW events from behavioral interactionStats.
+        // Separate meta-UI / widget-less auto-VIEW events from behavioral interactionStats.
         var rawInteractions = sessionIds.Count == 0
             ? []
             : await _db.UserInteractions.AsNoTracking()

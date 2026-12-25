@@ -32,7 +32,7 @@ public class ExperimentSession
     public string ModelEvaluated { get; set; } = Models.RecommendationModels.HybridWeightedRanking;
     public string AlgorithmVersion { get; set; } = "A3-HYBRID_WEIGHTED";
     public string D2Stage { get; set; } = Models.ExperimentD2Stages.Learning;
-    // Phase 4.3B (Batch B2, ESC-04/M-5): server timestamp when the session entered its first D2
+    // Server timestamp when the session entered its first D2
     // condition (LEARNING phase start). Nullable — legacy rows have NULL until they enter D2.
     public DateTimeOffset? D2LearningStartedAt { get; set; }
     public bool IsProfileFrozen { get; set; } = false;

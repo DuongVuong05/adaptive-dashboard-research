@@ -3,7 +3,7 @@ using Npgsql;
 namespace AdaptiveDashboard.Backend.Security;
 
 /// <summary>
-/// Phase 4.2 — SEC-13.1 (Batch A): Central resolver + validation for the application
+/// SEC-13.1 (Batch A): Central resolver + validation for the application
 /// database connection string.
 ///
 /// Resolution order (no default, no fallback):

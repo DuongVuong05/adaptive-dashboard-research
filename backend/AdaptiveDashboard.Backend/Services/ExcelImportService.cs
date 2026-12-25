@@ -168,7 +168,7 @@ public class ExcelImportService
                                 Email = userEmail,
                                 NormalizedEmail = userEmail.ToUpperInvariant(),
                                 FullName = stRow.FullName,
-                                // ĐỢT A (A11): mã ẩn danh độc lập — không dẫn xuất từ StudentCode (MSSV)
+                                // Mã ẩn danh độc lập — không dẫn xuất từ StudentCode (MSSV)
                                 AnonymizedSubjectCode = $"SUBJ_{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
                                 ResearchConsent = false,
                                 ResearchConsentAt = null,
@@ -782,4 +782,3 @@ public class ExcelImportService
         };
     }
 }
-

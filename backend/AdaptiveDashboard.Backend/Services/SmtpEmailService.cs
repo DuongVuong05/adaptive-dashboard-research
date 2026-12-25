@@ -22,7 +22,7 @@ public class SmtpEmailService : IEmailService
         int expiryMinutes,
         CancellationToken ct = default)
     {
-        // Phase 4.1 — P1-03 (B-03): the OTP must never appear in the email subject
+        // P1-03 (B-03): the OTP must never appear in the email subject
         // (subjects are routinely logged by SMTP relays and mail clients).
         var subject = "[Xác thực Bảo mật] Mã OTP Đăng nhập Quản trị của bạn";
         var body = $$"""
@@ -53,7 +53,7 @@ public class SmtpEmailService : IEmailService
                     <div class="content">
                         <p>Xin chào <strong>{{WebUtility.HtmlEncode(adminName)}}</strong>,</p>
                         <p>Hệ thống nhận được yêu cầu đăng nhập vào tài khoản Quản trị viên (Admin) của bạn. Vui lòng sử dụng mã xác minh một lần (OTP) dưới đây để hoàn tất:</p>
-                        
+
                         <div class="otp-box">
                             <div class="otp-code">{{otpCode}}</div>
                         </div>
@@ -251,7 +251,7 @@ public class SmtpEmailService : IEmailService
         var portStr = Environment.GetEnvironmentVariable("SMTP_PORT") ?? _config["Smtp:Port"];
         var username = Environment.GetEnvironmentVariable("SMTP_USERNAME") ?? _config["Smtp:Username"];
         var password = Environment.GetEnvironmentVariable("SMTP_PASSWORD") ?? _config["Smtp:Password"];
-        var fromEmail = Environment.GetEnvironmentVariable("SMTP_FROM_EMAIL") 
+        var fromEmail = Environment.GetEnvironmentVariable("SMTP_FROM_EMAIL")
                         ?? _config["Smtp:FromEmail"];
         if (string.IsNullOrWhiteSpace(fromEmail))
         {
@@ -262,7 +262,7 @@ public class SmtpEmailService : IEmailService
 
         int port = int.TryParse(portStr, out var p) ? p : 587;
 
-        // Phase 4.1 — P1-03 (B-03): when SMTP is not configured, the email body (which contains
+        // P1-03 (B-03): when SMTP is not configured, the email body (which contains
         // OTP codes / reset / invitation links) must NEVER be written to logs or the console.
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {

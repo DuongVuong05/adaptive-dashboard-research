@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 namespace AdaptiveDashboard.Backend.Security;
 
 /// <summary>
-/// Phase 4.2 — P1-04 (B-04 / SEC-07): Transport security options (HTTPS enforcement, HSTS,
+/// P1-04 (B-04 / SEC-07): Transport security options (HTTPS enforcement, HSTS,
 /// trusted reverse proxies) for the middleware pipeline.
 ///
 /// Defaults are safe for local HTTP development inside Docker Compose:

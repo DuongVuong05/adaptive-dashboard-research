@@ -665,7 +665,7 @@ export interface MySurveyStatusDto {
   d2Stage?: 'LEARNING' | 'EVALUATION' | string;
   isProfileFrozen?: boolean;
   profileFrozenAt?: string | null;
-  // Phase 4.3B (Batch B2, ESC-04/M-5): D2 LEARNING phase clock (server-side)
+  // D2 LEARNING phase clock (server-side)
   d2LearningStartedAt?: string | null;
   minLearningSeconds?: number;
   d2ExplanationOrder?: 'OFF_FIRST' | 'ON_FIRST' | string | null;

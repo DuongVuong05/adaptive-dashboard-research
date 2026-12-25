@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AdaptiveDashboard.Backend.Data.Migrations
 {
     /// <summary>
-    /// Phase 4.3 – Pre-Pilot Patch (Option 1) — NO-OP MARKER MIGRATION (intentional empty Up/Down).
+    /// NO-OP MARKER MIGRATION (intentional empty Up/Down).
     ///
     /// Purpose: keep ApplicationDbContextModelSnapshot in sync with OnModelCreating after adding
     /// nullable DashboardCondition (varchar(20) NULL) + domain CHECK constraints + partial indexes

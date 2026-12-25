@@ -178,7 +178,7 @@ export const Header: React.FC = () => {
           >
             {modes.map(m => {
               const isSelected = dashboardMode === m.key;
-              // Phase 4.3B (Batch B1, ESC-01): during a controlled session, only the server-assigned
+              // During a controlled session, only the server-assigned
               // condition's mode can be selected — the experiment owns the mode switcher.
               const isLockedByExperiment = experimentModeControlled && m.key !== experimentSessionLayoutMode;
               const modeColor = m.key === 'D2' ? '#10b981' : m.key === 'D1' ? '#2563eb' : '#64748b';
