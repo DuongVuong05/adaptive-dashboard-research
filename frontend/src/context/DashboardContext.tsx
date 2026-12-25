@@ -880,7 +880,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
   );
 
   const giveWidgetFeedback = (code: string, feedback: 'LIKE' | 'DISLIKE') => {
-    // DEC-01: Explicit personalization feedback is strictly locked in D0 and D1 modes
+    // Explicit personalization feedback is strictly locked in D0 and D1 modes
     if (dashboardMode !== 'D2') {
       return;
     }

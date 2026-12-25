@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-// SEC-13.2: Development-only .env loading; never overrides OS/Docker/CI env vars;
+// Development-only .env loading; never overrides OS/Docker/CI env vars;
 // never auto-loads .env in Production. Values are never logged.
 DotEnvLoader.LoadDotEnvFiles(
     Directory.GetCurrentDirectory(),
@@ -23,7 +23,7 @@ DotEnvLoader.LoadDotEnvFiles(
 
 var builder = WebApplication.CreateBuilder(args);
 
-// SEC-13.1: no hard-coded fallback connection string. Fail-fast when missing;
+// No hard-coded fallback connection string. Fail-fast when missing;
 // Production requires a database password. Secret values never appear in errors/logs.
 var connectionString = DatabaseConnectionStringResolver.Resolve(
     builder.Configuration, builder.Environment.EnvironmentName);
@@ -59,7 +59,7 @@ builder.Services
     .AddRoles<ApplicationRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
-// P1-01 (B-01): JWT signing key must come from the environment / external secret.
+// JWT signing key must come from the environment / external secret.
 // Fail-fast when missing, too short, or matching a known-compromised key. No default key.
 var jwtKey = JwtSigningKeyResolver.ResolveSigningKey(builder.Configuration);
 

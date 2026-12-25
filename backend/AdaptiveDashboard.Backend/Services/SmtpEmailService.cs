@@ -22,7 +22,7 @@ public class SmtpEmailService : IEmailService
         int expiryMinutes,
         CancellationToken ct = default)
     {
-        // P1-03 (B-03): the OTP must never appear in the email subject
+        // The OTP must never appear in the email subject
         // (subjects are routinely logged by SMTP relays and mail clients).
         var subject = "[Xác thực Bảo mật] Mã OTP Đăng nhập Quản trị của bạn";
         var body = $$"""
@@ -262,7 +262,7 @@ public class SmtpEmailService : IEmailService
 
         int port = int.TryParse(portStr, out var p) ? p : 587;
 
-        // P1-03 (B-03): when SMTP is not configured, the email body (which contains
+        // When SMTP is not configured, the email body (which contains
         // OTP codes / reset / invitation links) must NEVER be written to logs or the console.
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {

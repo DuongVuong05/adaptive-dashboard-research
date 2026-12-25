@@ -319,7 +319,7 @@ public class ExperimentsController : ControllerBase
 
         if (!allowClientConfig)
         {
-            // DEC-04 & DEC-05: Server assigns 12-block balanced 4-condition order (6 permutations x 2 ON/OFF),
+            // Server assigns 12-block balanced 4-condition order (6 permutations x 2 ON/OFF),
             // locks ExperimentPhase to server campaign config, locks AlgorithmVersion to A3-HYBRID_WEIGHTED.
             experimentPhase = GetConfiguredActiveExperimentPhase();
 
@@ -798,7 +798,7 @@ public class ExperimentsController : ControllerBase
                                       r.ExperimentTaskId == task.Id &&
                                       r.DashboardCondition == condition, ct);
 
-        // DEC-03: Completed task is permanently locked — re-submitting MUST return HTTP 409 Conflict
+        // Completed task is permanently locked — re-submitting MUST return HTTP 409 Conflict
         if (existingResult != null && existingResult.IsCompleted)
         {
             return Conflict(new
@@ -813,7 +813,7 @@ public class ExperimentsController : ControllerBase
 
         var nowUtc = DateTimeOffset.UtcNow;
 
-        // DEC-03: Server-side objective CorrectAnswer evaluation — NEVER trust client IsSuccessful
+        // Server-side objective CorrectAnswer evaluation — NEVER trust client IsSuccessful
         bool taskRequiresAnswer = !string.Equals(task.AnswerValidationType, TaskAnswerValidationTypes.None, StringComparison.OrdinalIgnoreCase);
         bool enforceServerAnswer = taskRequiresAnswer && (IsControlledProtocolEnforced() || request.SubmittedAnswer != null);
 
@@ -1891,7 +1891,7 @@ public class ExperimentsController : ControllerBase
         string nextStatus = DetermineSessionStatusAfterActivity(readiness, session.Status);
 
         // Synchronize latest composite scores onto ExperimentSession
-        // DEC-02: NEVER copy computedTrust into SatisfactionScore (keep SatisfactionScore distinct/null).
+        // NEVER copy computedTrust into SatisfactionScore (keep SatisfactionScore distinct/null).
         session.SusScore = computedSus;
         session.NasaTlxScore = computedNasaTlx;
         session.TrustScore = computedTrust;

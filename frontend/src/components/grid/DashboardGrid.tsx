@@ -68,7 +68,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
     telemetrySyncWarning
   } = useDashboard();
 
-  // DEC-01: Only D2 (Adaptive Dashboard) permits layout editing (drag, resize, pin, hide, save, undo)
+  // Only D2 (Adaptive Dashboard) permits layout editing (drag, resize, pin, hide, save, undo)
   const isEditable = dashboardMode === 'D2' && !isLayoutLocked && !isPreviewMode;
   const isGridLoading = Boolean(isLayoutLoading || isDataLoading);
 

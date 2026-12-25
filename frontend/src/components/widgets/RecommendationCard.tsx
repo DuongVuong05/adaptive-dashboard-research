@@ -75,7 +75,7 @@ export const RecommendationCard: React.FC = () => {
 
   const fetchRecommendationsAndFeedbacks = useCallback(
     async (refresh = false) => {
-      // DEC-01: Never query adaptive recommendations in D0 or D1 modes
+      // Never query adaptive recommendations in D0 or D1 modes
       if (dashboardMode !== 'D2') {
         setItems([]);
         setIsLoading(false);

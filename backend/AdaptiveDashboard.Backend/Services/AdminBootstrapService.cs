@@ -14,7 +14,7 @@ public static class AdminBootstrapService
     public const string DefaultAdminFullName = "System Administrator";
 
     /// <summary>
-    /// P1-02 (B-02): admin passwords that were hard-coded as defaults in the
+    /// Admin passwords that were hard-coded as defaults in the
     /// repository / compose file before Phase 4.1. Rejected so a leaked default can never
     /// be used to create the initial admin.
     /// </summary>
@@ -159,7 +159,7 @@ public static class AdminBootstrapService
     }
 
     /// <summary>
-    /// P1-02 (B-02): validates the operator-supplied initial admin password against
+    /// Validates the operator-supplied initial admin password against
     /// the Identity password policy (>= 8 chars, upper + lower + digit + special char) and against
     /// known-compromised default passwords. The password value is never included in the error message.
     /// </summary>

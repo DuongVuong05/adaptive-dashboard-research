@@ -1,7 +1,7 @@
 namespace AdaptiveDashboard.Backend.Security;
 
 /// <summary>
-/// SEC-13.2 (Batch B): Safe .env file loader.
+/// Safe .env file loader.
 ///
 /// Rules:
 ///   - Production: .env files are NEVER auto-loaded. Sensitive configuration in production
@@ -22,7 +22,7 @@ public static class DotEnvLoader
     {
         if (DatabaseConnectionStringResolver.IsProductionEnvironment(environmentName))
         {
-            // SEC-13.2: Production must not auto-load .env files.
+            // Production must not auto-load .env files.
             return false;
         }
 
@@ -63,7 +63,7 @@ public static class DotEnvLoader
                     continue;
                 }
 
-                // SEC-13.2: only fill variables that are not already present in the process
+                // Only fill variables that are not already present in the process
                 // environment. OS / Docker / CI-CD values are never overwritten.
                 if (Environment.GetEnvironmentVariable(key) is null)
                 {

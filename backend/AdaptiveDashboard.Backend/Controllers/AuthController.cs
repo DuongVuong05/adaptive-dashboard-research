@@ -1018,7 +1018,7 @@ public class AuthController : ControllerBase
 
     private (string Token, DateTime ExpiresAt) GenerateJwtToken(ApplicationUser user, string activeRoleCode)
     {
-        // P1-01 (B-01): single validated resolution path shared with Program.cs.
+        // Single validated resolution path shared with Program.cs.
         // Fail-fast when missing, too short, or matching a known-compromised key.
         var jwtKey = JwtSigningKeyResolver.ResolveSigningKey(_config);
 
