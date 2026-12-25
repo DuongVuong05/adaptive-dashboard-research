@@ -39,6 +39,8 @@ interface DashboardContextType {
   setShowExplanations: (show: boolean) => void;
   hasActiveExperimentSession: boolean;
   setHasActiveExperimentSession: (active: boolean) => void;
+  activeExperimentSessionId: string | null;
+  activeExperimentCondition: string | null;
   activeExperimentTaskId: string | null;
   setActiveExperimentTaskId: (taskId: string | null) => void;
   currentUser: UserProfile;
@@ -120,6 +122,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [experimentD2Stage, setExperimentD2Stage] = useState<'LEARNING' | 'EVALUATION' | null>(null);
   const [showExplanations, setShowExplanations] = useState<boolean>(true);
   const [hasActiveExperimentSession, setHasActiveExperimentSession] = useState<boolean>(false);
+  const [activeExperimentSessionId, setActiveExperimentSessionId] = useState<string | null>(null);
+  const [activeExperimentCondition, setActiveExperimentCondition] = useState<string | null>(null);
   const [activeExperimentTaskId, setActiveExperimentTaskIdState] = useState<string | null>(null);
   const activeExperimentTaskIdRef = useRef<string | null>(null);
   const setActiveExperimentTaskId = useCallback((taskId: string | null) => {
@@ -167,6 +171,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           String(status.sessionStatus || '').toUpperCase() === 'IN_PROGRESS'
         );
         setHasActiveExperimentSession(isInProgress);
+        setActiveExperimentSessionId(isInProgress && status.sessionId ? status.sessionId : null);
+        setActiveExperimentCondition(isInProgress && status.currentCondition ? status.currentCondition : null);
         if (status.hasSession) {
           setShowExplanations(status.showExplanations !== false);
           // Phase 4.3B (Batch B1, ESC-01): mirror the server-controlled condition as the only
@@ -199,6 +205,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         if (!cancelled) {
           setShowExplanations(true);
           setHasActiveExperimentSession(false);
+          setActiveExperimentSessionId(null);
+          setActiveExperimentCondition(null);
           setControlledProtocolActive(false);
           setExperimentSessionLayoutMode(null);
           setExperimentD2Stage(null);
@@ -943,6 +951,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         setShowExplanations,
         hasActiveExperimentSession,
         setHasActiveExperimentSession,
+        activeExperimentSessionId,
+        activeExperimentCondition,
         activeExperimentTaskId,
         setActiveExperimentTaskId,
         currentUser,

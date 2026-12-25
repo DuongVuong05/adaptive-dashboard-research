@@ -1074,3 +1074,226 @@ def mcnemar_paired_binary_test(
         "rate_a": round(sum(a_arr) / n, 4) if n > 0 else None,
         "rate_b": round(sum(b_arr) / n, 4) if n > 0 else None,
     }
+
+
+def apply_holm_to_recommended_tests(
+    pairwise_entries: Sequence[Mapping[str, Any]],
+    *,
+    alpha: float = 0.05,
+) -> List[Dict[str, Any]]:
+    """
+    Phase 4.4 (B2 / QD-5): Run Holm-Bonferroni strictly on the recommended_test p-value
+    selected by Shapiro-Wilk for each planned comparison in a family.
+    """
+    raw_pvals: List[Optional[float]] = []
+    chosen_tests: List[str] = []
+    for entry in pairwise_entries:
+        rec = str(entry.get("recommended_test", "wilcoxon_signed_rank"))
+        chosen_tests.append(rec)
+        test_block = entry.get(rec, {})
+        raw_pvals.append(test_block.get("p_value") if isinstance(test_block, Mapping) else None)
+
+    adjusted = holm_bonferroni_adjust(raw_pvals, alpha=alpha)
+    out: List[Dict[str, Any]] = []
+    for entry, rec_name, adj in zip(pairwise_entries, chosen_tests, adjusted):
+        out.append(
+            {
+                "pair": entry.get("pair"),
+                "recommended_test": rec_name,
+                "p_raw": adj["p_raw"],
+                "p_adjusted_holm": adj["p_adjusted"],
+                "significant_holm": adj["significant_adjusted"],
+            }
+        )
+    return out
+
+
+def analyze_d2_carryover(
+    df: pd.DataFrame,
+    *,
+    participant_col: str = "ParticipantCode",
+    condition_col: str = "EvaluatedCondition",
+    order_col: str = "D2ExplanationOrder",
+    value_col: str = "TrustScore",
+    alpha: float = 0.05,
+) -> Dict[str, Any]:
+    """
+    Phase 4.4 (B2 / QD-3 FIX-02 / QD-5): Stratified D2_OFF vs D2_ON carryover analysis.
+      1. Stratifies paired (D2_OFF vs D2_ON) by OFF_FIRST and ON_FIRST.
+      2. Hills-Armitage sequence/carryover test on within-subject sums (OFF + ON) across
+         OFF_FIRST vs ON_FIRST (Welch's t + Mann-Whitney U).
+      3. Supplementary first-period between-subjects check: D2_OFF in OFF_FIRST vs D2_ON in ON_FIRST.
+    """
+    required = {participant_col, condition_col, order_col, value_col}
+    if df.empty or not required.issubset(df.columns):
+        return {"status": "INSUFFICIENT_DATA", "missing_columns": sorted(required - set(df.columns))}
+
+    work = df[[participant_col, condition_col, order_col, value_col]].copy()
+    work[participant_col] = work[participant_col].astype(str).str.strip()
+    work[condition_col] = work[condition_col].astype(str).str.strip().str.upper()
+    work[order_col] = work[order_col].astype(str).str.strip().str.upper()
+    work[value_col] = pd.to_numeric(work[value_col], errors="coerce")
+    work = work[work[condition_col].isin(["D2_OFF", "D2_ON"]) & work[order_col].isin(["OFF_FIRST", "ON_FIRST"])]
+    work = work.dropna(subset=[value_col])
+
+    piv = work.pivot_table(
+        index=[participant_col, order_col],
+        columns=condition_col,
+        values=value_col,
+        aggfunc="mean",
+    ).reset_index()
+
+    if "D2_OFF" not in piv.columns or "D2_ON" not in piv.columns:
+        return {"status": "INSUFFICIENT_DATA", "reason": "Missing D2_OFF or D2_ON values."}
+
+    complete = piv.dropna(subset=["D2_OFF", "D2_ON"]).copy()
+    off_first = complete[complete[order_col] == "OFF_FIRST"]
+    on_first = complete[complete[order_col] == "ON_FIRST"]
+
+    def _two_sample(x: np.ndarray, y: np.ndarray) -> Dict[str, Any]:
+        if len(x) < 2 or len(y) < 2:
+            return {"status": "INSUFFICIENT_N", "n_a": int(len(x)), "n_b": int(len(y))}
+        t_stat, t_p = stats.ttest_ind(x, y, equal_var=False)
+        u_stat, u_p = stats.mannwhitneyu(x, y, alternative="two-sided")
+        return {
+            "status": "OK",
+            "n_a": int(len(x)),
+            "n_b": int(len(y)),
+            "mean_a": float(np.mean(x)),
+            "mean_b": float(np.mean(y)),
+            "welch_t": float(t_stat) if not math.isnan(t_stat) else None,
+            "welch_p": float(t_p) if not math.isnan(t_p) else None,
+            "mann_whitney_u": float(u_stat),
+            "mann_whitney_p": float(u_p),
+        }
+
+    # Hills-Armitage carryover (sequence) test on within-subject sums (OFF + ON)
+    sums_off_first = (off_first["D2_OFF"] + off_first["D2_ON"]).to_numpy(dtype=float)
+    sums_on_first = (on_first["D2_OFF"] + on_first["D2_ON"]).to_numpy(dtype=float)
+    carryover_test = _two_sample(sums_off_first, sums_on_first)
+
+    # Supplementary first-period pure comparison: D2_OFF (in OFF_FIRST) vs D2_ON (in ON_FIRST)
+    first_period_test = _two_sample(
+        off_first["D2_OFF"].to_numpy(dtype=float),
+        on_first["D2_ON"].to_numpy(dtype=float),
+    )
+
+    carryover_detected = bool(
+        carryover_test.get("status") == "OK"
+        and (
+            (carryover_test.get("welch_p") is not None and carryover_test["welch_p"] < alpha)
+            or (carryover_test.get("mann_whitney_p") is not None and carryover_test["mann_whitney_p"] < alpha)
+        )
+    )
+
+    return {
+        "status": "OK",
+        "metric": value_col,
+        "alpha": alpha,
+        "n_off_first": int(len(off_first)),
+        "n_on_first": int(len(on_first)),
+        "stratified_means": {
+            "OFF_FIRST": {
+                "D2_OFF": float(off_first["D2_OFF"].mean()) if len(off_first) else None,
+                "D2_ON": float(off_first["D2_ON"].mean()) if len(off_first) else None,
+            },
+            "ON_FIRST": {
+                "D2_OFF": float(on_first["D2_OFF"].mean()) if len(on_first) else None,
+                "D2_ON": float(on_first["D2_ON"].mean()) if len(on_first) else None,
+            },
+        },
+        "hills_armitage_sequence_test": carryover_test,
+        "carryover_signal_detected": carryover_detected,
+        "first_period_supplementary_off_vs_on": first_period_test,
+    }
+
+
+def compute_paired_power_and_mde(
+    sd_diff: float,
+    *,
+    sample_sizes: Sequence[int] = (24, 36),
+    alpha: float = 0.05,
+    target_power: float = 0.80,
+    observed_mean_diff: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Phase 4.4 (B2 / QD-5): Analytical paired t-test Minimum Detectable Effect (MDE)
+    and achieved power for N = 24, 36 using non-central t approximation.
+    """
+    if sd_diff <= 0 or math.isnan(sd_diff) or math.isinf(sd_diff):
+        raise ValueError(f"sd_diff must be finite and > 0; got {sd_diff!r}.")
+
+    z_beta = float(stats.norm.ppf(target_power))
+    by_n: Dict[int, Dict[str, Any]] = {}
+    for n in sample_sizes:
+        if n < 2:
+            continue
+        t_crit = float(stats.t.ppf(1.0 - alpha / 2.0, df=n - 1))
+        mde_dz = (t_crit + z_beta) / math.sqrt(n)
+        mde_raw = mde_dz * sd_diff
+        achieved_power: Optional[float] = None
+        if observed_mean_diff is not None:
+            ncp = abs(observed_mean_diff) / (sd_diff / math.sqrt(n))
+            achieved_power = float(
+                1.0
+                - stats.nct.cdf(t_crit, df=n - 1, nc=ncp)
+                + stats.nct.cdf(-t_crit, df=n - 1, nc=ncp)
+            )
+        by_n[int(n)] = {
+            "n": int(n),
+            "mde_cohens_dz": round(mde_dz, 4),
+            "mde_raw_units": round(mde_raw, 4),
+            "achieved_power": round(achieved_power, 4) if achieved_power is not None else None,
+        }
+
+    return {
+        "alpha": alpha,
+        "target_power": target_power,
+        "sd_diff": sd_diff,
+        "observed_mean_diff": observed_mean_diff,
+        "by_sample_size": by_n,
+    }
+
+
+def evaluate_nasa_tlx_safety_margin(
+    d2_on_values: Sequence[float],
+    comparator_values: Sequence[float],
+    *,
+    margin: float = 5.0,
+    alpha: float = 0.05,
+) -> Dict[str, Any]:
+    """
+    Phase 4.4 (B2 / QD-5): Raw NASA-TLX cognitive load safety check against pre-registered
+    margin Delta_TLX = +5.0 / 100 (upper 95% CI of (D2_ON - Comparator) < +5.0).
+    """
+    a = np.asarray(d2_on_values, dtype=float)
+    b = np.asarray(comparator_values, dtype=float)
+    if len(a) != len(b) or len(a) < 2:
+        return {"status": "INSUFFICIENT_N", "n_pairs": int(min(len(a), len(b)))}
+
+    diffs = a - b
+    n = int(len(diffs))
+    mean_diff = float(np.mean(diffs))
+    sd_diff = float(np.std(diffs, ddof=1))
+    se = sd_diff / math.sqrt(n)
+    t_crit_two = float(stats.t.ppf(1.0 - alpha / 2.0, df=n - 1))
+    ci_low = mean_diff - t_crit_two * se
+    ci_high = mean_diff + t_crit_two * se
+
+    # One-sided non-inferiority test H0: mean_diff >= +margin vs H1: mean_diff < +margin
+    if se == 0.0:
+        ni_p = 0.0 if mean_diff < margin else 1.0
+    else:
+        t_ni = (mean_diff - margin) / se
+        ni_p = float(stats.t.cdf(t_ni, df=n - 1))
+
+    return {
+        "status": "OK",
+        "n_pairs": n,
+        "margin": margin,
+        "mean_diff_d2on_minus_comp": round(mean_diff, 4),
+        "sd_diff": round(sd_diff, 4),
+        "ci_95": [round(ci_low, 4), round(ci_high, 4)],
+        "non_inferiority_p_value": round(ni_p, 6),
+        "safety_pass": bool(ci_high < margin),
+    }

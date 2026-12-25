@@ -676,6 +676,56 @@ BEGIN
     END IF;
 END $$;
 
+-- 18. 007_Phase44_PreMainIntegrity: DecisionEventHistory, RecommendationImpressionEvents,
+--     ExperimentSessions.(WeightsVersion, FrozenProfileSnapshotJson),
+--     DashboardLayouts.(ExperimentSessionId, DashboardCondition).
+DO $$
+DECLARE
+    v_missing text[];
+BEGIN
+    IF to_regclass('public."DecisionEventHistory"') IS NULL THEN
+        RAISE EXCEPTION 'PREFLIGHT 18 FAILED: table "DecisionEventHistory" missing. Run 007_Phase44_PreMainIntegrity_Up.sql first.';
+    END IF;
+
+    IF to_regclass('public."RecommendationImpressionEvents"') IS NULL THEN
+        RAISE EXCEPTION 'PREFLIGHT 18 FAILED: table "RecommendationImpressionEvents" missing. Run 007_Phase44_PreMainIntegrity_Up.sql first.';
+    END IF;
+
+    SELECT array_agg(c.expected ORDER BY c.expected)
+      INTO v_missing
+      FROM (VALUES ('WeightsVersion'), ('FrozenProfileSnapshotJson')) AS c(expected)
+     WHERE c.expected NOT IN (
+             SELECT column_name
+               FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'ExperimentSessions');
+    IF v_missing IS NOT NULL AND array_length(v_missing, 1) > 0 THEN
+        RAISE EXCEPTION 'PREFLIGHT 18 FAILED: "ExperimentSessions" missing column(s): %.', array_to_string(v_missing, ', ');
+    END IF;
+
+    SELECT array_agg(c.expected ORDER BY c.expected)
+      INTO v_missing
+      FROM (VALUES ('ExperimentSessionId'), ('DashboardCondition')) AS c(expected)
+     WHERE c.expected NOT IN (
+             SELECT column_name
+               FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'DashboardLayouts');
+    IF v_missing IS NOT NULL AND array_length(v_missing, 1) > 0 THEN
+        RAISE EXCEPTION 'PREFLIGHT 18 FAILED: "DashboardLayouts" missing column(s): %.', array_to_string(v_missing, ', ');
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conname = 'UQ_DecisionEventHistory_EventId'
+                      AND conrelid = 'public."DecisionEventHistory"'::regclass) THEN
+        RAISE EXCEPTION 'PREFLIGHT 18 FAILED: constraint "UQ_DecisionEventHistory_EventId" missing.';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conname = 'UQ_RecommendationImpressionEvents_EventId'
+                      AND conrelid = 'public."RecommendationImpressionEvents"'::regclass) THEN
+        RAISE EXCEPTION 'PREFLIGHT 18 FAILED: constraint "UQ_RecommendationImpressionEvents_EventId" missing.';
+    END IF;
+END $$;
+
 -- =============================================================================
 -- PREFLIGHT COMPLETE — all fail-closed invariants passed.
 -- =============================================================================

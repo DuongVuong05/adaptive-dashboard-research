@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Sparkles,
   Check,
@@ -41,6 +41,8 @@ export const RecommendationCard: React.FC = () => {
     dashboardMode,
     showExplanations,
     hasActiveExperimentSession,
+    activeExperimentSessionId,
+    activeExperimentCondition,
     openRecommendationPreview,
     acceptRecommendationAndApplyD2,
     giveWidgetFeedback,
@@ -50,8 +52,9 @@ export const RecommendationCard: React.FC = () => {
     recommendationSyncVersion
   } = useDashboard();
 
-  // Phase 4.2B (Batch B): Lock algorithm selector to A3 for non-researcher participants during an active experiment session
-  const isAlgorithmLockedForExperiment = hasActiveExperimentSession && currentRole !== 'LEADERSHIP';
+  // Phase 4.4 (B5 / F3-08): Lock algorithm selector to A3 for ALL participants (including LEADERSHIP)
+  // during an active controlled experiment session.
+  const isAlgorithmLockedForExperiment = hasActiveExperimentSession;
 
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>('A3');
 
@@ -122,6 +125,104 @@ export const RecommendationCard: React.FC = () => {
       fetchRecommendationsAndFeedbacks(false);
     }
   }, [recommendationSyncVersion, fetchRecommendationsAndFeedbacks]);
+
+  // Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): Impression Telemetry Observer for Top-4 cards
+  // Emits a 10-field impression event once a card maintains VisibilityRatio >= 0.50 for >= 1000 ms.
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const emittedImpressionRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (
+      !hasActiveExperimentSession ||
+      !activeExperimentSessionId ||
+      (activeExperimentCondition !== 'D2_OFF' && activeExperimentCondition !== 'D2_ON') ||
+      items.length === 0
+    ) {
+      return;
+    }
+
+    const top4 = items.slice(0, 4);
+    const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+    const visibleStart: Record<string, number> = {};
+    const lastRatio: Record<string, number> = {};
+
+    const emitWithRetry = async (item: RecommendationItemDto, ratio: number, durationMs: number) => {
+      const key = `${activeExperimentSessionId}:${activeExperimentCondition}:${item.recommendationId}`;
+      if (emittedImpressionRef.current.has(key)) return;
+      emittedImpressionRef.current.add(key);
+
+      const eventId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+      const payload = {
+        eventId,
+        experimentSessionId: activeExperimentSessionId,
+        dashboardCondition: activeExperimentCondition as 'D2_OFF' | 'D2_ON',
+        canonicalBatchId: item.batchId || item.recommendationId,
+        recommendationId: item.recommendationId,
+        widgetCode: item.widgetCode,
+        rank: item.rank ?? 1,
+        visibilityRatio: Math.min(1, Math.max(0, Number(ratio.toFixed(4)))),
+        visibleDurationMs: Math.max(1000, Math.round(durationMs)),
+        isResearchEligible: true,
+        occurredAt: new Date().toISOString()
+      };
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await recommendationService.recordImpressionEvent(payload);
+          return;
+        } catch {
+          if (attempt < 2) {
+            await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+          }
+        }
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          const recId = (entry.target as HTMLElement).dataset.recId;
+          if (!recId) continue;
+          const item = top4.find(x => x.recommendationId === recId);
+          if (!item) continue;
+
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+            lastRatio[recId] = entry.intersectionRatio;
+            if (!visibleStart[recId]) {
+              visibleStart[recId] = Date.now();
+            }
+            if (!timers[recId]) {
+              timers[recId] = setTimeout(() => {
+                const elapsed = Date.now() - (visibleStart[recId] || Date.now());
+                void emitWithRetry(item, lastRatio[recId] ?? 0.5, elapsed);
+              }, 1000);
+            }
+          } else {
+            if (timers[recId]) {
+              clearTimeout(timers[recId]);
+              delete timers[recId];
+            }
+            delete visibleStart[recId];
+          }
+        }
+      },
+      { threshold: [0.5, 0.75, 1.0] }
+    );
+
+    for (const item of top4) {
+      const el = cardRefs.current[item.recommendationId];
+      if (el) observer.observe(el);
+    }
+
+    return () => {
+      observer.disconnect();
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, [hasActiveExperimentSession, activeExperimentSessionId, activeExperimentCondition, items]);
 
   const handlePreview = async (rec?: RecommendationItemDto) => {
     await openRecommendationPreview(selectedAlgorithm, rec?.recommendationId);
@@ -216,6 +317,8 @@ export const RecommendationCard: React.FC = () => {
     }
   };
 
+  const effectiveShowExplanations = showExplanations && apiShowExplanations;
+
   return (
     <div
       className="recommendation-card"
@@ -239,46 +342,50 @@ export const RecommendationCard: React.FC = () => {
               color: '#6d28d9'
             }}
           >
-            Đề xuất cá nhân hóa & Đánh giá Explanation (P5–P7)
+            {effectiveShowExplanations
+              ? 'Đề xuất cá nhân hóa & Đánh giá Explanation (P5–P7)'
+              : 'Đề xuất bố cục thích ứng'}
           </h3>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <select
-            aria-label="Chọn thuật toán xếp hạng P5"
-            value={isAlgorithmLockedForExperiment ? 'A3' : selectedAlgorithm}
-            disabled={isAlgorithmLockedForExperiment}
-            title={
-              isAlgorithmLockedForExperiment
-                ? 'Thuật toán A3 (Hybrid) được cố định trong phiên thực nghiệm đang diễn ra'
-                : 'Chọn thuật toán xếp hạng P5'
-            }
-            onChange={e => {
-              if (isAlgorithmLockedForExperiment) return;
-              setSelectedAlgorithm(e.target.value);
-              logInteraction('FILTER', undefined, {
-                algorithm: e.target.value,
-                source: 'RECOMMENDATION_PANEL',
-                isMetaAction: true
-              });
-            }}
-            style={{
-              padding: '3px 8px',
-              borderRadius: '6px',
-              border: '1px solid #c4b5fd',
-              backgroundColor: isAlgorithmLockedForExperiment ? '#f1f5f9' : '#ffffff',
-              color: isAlgorithmLockedForExperiment ? '#64748b' : '#5b21b6',
-              fontSize: '11.5px',
-              fontWeight: 700,
-              cursor: isAlgorithmLockedForExperiment ? 'not-allowed' : 'pointer'
-            }}
-          >
-            {ALGORITHM_OPTIONS.map(opt => (
-              <option key={opt.code} value={opt.code}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          {effectiveShowExplanations && (
+            <select
+              aria-label="Chọn thuật toán xếp hạng P5"
+              value={isAlgorithmLockedForExperiment ? 'A3' : selectedAlgorithm}
+              disabled={isAlgorithmLockedForExperiment}
+              title={
+                isAlgorithmLockedForExperiment
+                  ? 'Thuật toán A3 (Hybrid) được cố định trong phiên thực nghiệm đang diễn ra'
+                  : 'Chọn thuật toán xếp hạng P5'
+              }
+              onChange={e => {
+                if (isAlgorithmLockedForExperiment) return;
+                setSelectedAlgorithm(e.target.value);
+                logInteraction('FILTER', undefined, {
+                  algorithm: e.target.value,
+                  source: 'RECOMMENDATION_PANEL',
+                  isMetaAction: true
+                });
+              }}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '6px',
+                border: '1px solid #c4b5fd',
+                backgroundColor: isAlgorithmLockedForExperiment ? '#f1f5f9' : '#ffffff',
+                color: isAlgorithmLockedForExperiment ? '#64748b' : '#5b21b6',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: isAlgorithmLockedForExperiment ? 'not-allowed' : 'pointer'
+              }}
+            >
+              {ALGORITHM_OPTIONS.map(opt => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          )}
 
           <button
             onClick={() => handlePreview(items[0])}
@@ -303,14 +410,19 @@ export const RecommendationCard: React.FC = () => {
 
           <button
             onClick={() => fetchRecommendationsAndFeedbacks(true)}
-            title="Tính toán lại xếp hạng mới"
+            disabled={hasActiveExperimentSession && items.length === 0}
+            title={
+              hasActiveExperimentSession && items.length === 0
+                ? 'Đang ở trạng thái khởi đầu (cold-start) trong phiên thực nghiệm kiểm soát'
+                : 'Tính toán lại xếp hạng mới'
+            }
             style={{
               padding: '4px 7px',
               borderRadius: '6px',
-              backgroundColor: '#ede9fe',
-              color: '#6d28d9',
+              backgroundColor: hasActiveExperimentSession && items.length === 0 ? '#f1f5f9' : '#ede9fe',
+              color: hasActiveExperimentSession && items.length === 0 ? '#94a3b8' : '#6d28d9',
               border: '1px solid #ddd6fe',
-              cursor: 'pointer',
+              cursor: hasActiveExperimentSession && items.length === 0 ? 'not-allowed' : 'pointer',
               display: 'inline-flex',
               alignItems: 'center'
             }}
@@ -342,6 +454,10 @@ export const RecommendationCard: React.FC = () => {
             return (
               <div
                 key={item.recommendationId}
+                data-rec-id={item.recommendationId}
+                ref={el => {
+                  cardRefs.current[item.recommendationId] = el;
+                }}
                 style={{
                   backgroundColor: isPreviewingThis ? '#f5f3ff' : '#ffffff',
                   border: isPreviewingThis ? '1.5px solid #7c3aed' : '1px solid #e2e8f0',

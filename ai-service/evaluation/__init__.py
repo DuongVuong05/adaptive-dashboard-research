@@ -19,6 +19,7 @@ from . import ranking_metrics
 from . import user_acceptance_metrics
 from . import statistical_analysis
 from . import visualization
+from . import weight_sensitivity
 
 __all__ = [
     "DatabaseConfig",
@@ -34,4 +35,5 @@ __all__ = [
     "user_acceptance_metrics",
     "statistical_analysis",
     "visualization",
+    "weight_sensitivity",
 ]

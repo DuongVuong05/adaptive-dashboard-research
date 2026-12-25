@@ -326,8 +326,26 @@ public class ExperimentEvaluationP7Tests : IAsyncLifetime
     [IsolatedP7TestDbFact]
     public async Task Test02_P71_SubmitExplanationFeedback_PersistsToPostgreSQL_LinksSession_And_BlocksDuplicatesWith409()
     {
-        var (_, token) = await CreateAndLoginUniqueUserAsync(DatabaseSeeder.LecturerRoleId, RoleCodes.Lecturer, "p7_t02_lec");
+        var (userId, token) = await CreateAndLoginUniqueUserAsync(DatabaseSeeder.LecturerRoleId, RoleCodes.Lecturer, "p7_t02_lec");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Phase 4.4 (QD3-07): Warm up user profile so MAIN session passes cold-start guard
+        var w05 = await _db!.Widgets.FirstAsync(w => w.Code == "W05");
+        _db.UserPreferences.Add(new UserPreference
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            RoleId = DatabaseSeeder.LecturerRoleId,
+            WidgetId = w05.Id,
+            ImplicitScore = 4.0,
+            ExplicitScore = null,
+            PreferenceScore = InteractionsController.ComputeCombinedPreferenceScore(4.0, null),
+            ViewCount = 5,
+            MeaningfulInteractionCount = 4,
+            LastInteractedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await _db.SaveChangesAsync();
 
         // Start an experiment session for Lecturer 1
         var sessionResp = await _client.PostAsJsonAsync("/api/experiments/sessions", new

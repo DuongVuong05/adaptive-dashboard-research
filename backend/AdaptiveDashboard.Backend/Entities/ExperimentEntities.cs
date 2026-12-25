@@ -38,6 +38,8 @@ public class ExperimentSession
     public bool IsProfileFrozen { get; set; } = false;
     public DateTimeOffset? ProfileFrozenAt { get; set; }
     public string? D2ExplanationOrder { get; set; }
+    public string WeightsVersion { get; set; } = "QD2-W_BASE-v1.0";
+    public string? FrozenProfileSnapshotJson { get; set; }
     public string Status { get; set; } = Models.ExperimentSessionStatuses.InProgress;
     public double? SatisfactionScore { get; set; }
     public double? SusScore { get; set; }

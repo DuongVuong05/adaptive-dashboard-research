@@ -1959,7 +1959,8 @@ public class DashboardController : ControllerBase
         string roleCode,
         CancellationToken ct)
     {
-        if (roleCode is RoleCodes.Admin or RoleCodes.Leadership)
+        // Phase 4.4 (B5 / F3-08): Only ADMIN bypasses controlled-session lock so LEADERSHIP participants are properly locked.
+        if (roleCode == RoleCodes.Admin)
         {
             return null;
         }

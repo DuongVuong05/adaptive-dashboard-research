@@ -774,3 +774,171 @@ def compute_user_acceptance_metrics(
         },
         "policy_metadata": cfg.policy_metadata(),
     }
+
+
+def replay_decision_event_history(
+    decision_events_df: pd.DataFrame,
+) -> Dict[str, str]:
+    """
+    Phase 4.4 (QD-3 FIX-03/08/09/14): Replay append-only DecisionEventHistory ordered by
+    EventSequence ASC per RecommendationId.
+      - ACCEPT -> ACCEPTED
+      - REJECT -> REJECTED
+      - UNDO   -> PENDING (reverts prior decision)
+    Returns mapping: RecommendationId -> FinalDecisionState ('ACCEPTED'|'REJECTED'|'PENDING').
+    """
+    if decision_events_df.empty:
+        return {}
+
+    required = {"RecommendationId", "EventType", "EventSequence"}
+    missing = required - set(decision_events_df.columns)
+    if missing:
+        raise ValueError(f"decision_events_df missing columns: {sorted(missing)}")
+
+    work = decision_events_df.sort_values(
+        by=["RecommendationId", "EventSequence"], ascending=[True, True], kind="mergesort"
+    )
+    final_states: Dict[str, str] = {}
+    for rec_id, grp in work.groupby("RecommendationId", sort=True):
+        state = "PENDING"
+        for ev_type in grp["EventType"].astype(str).str.strip().str.upper().tolist():
+            if ev_type == "ACCEPT":
+                state = "ACCEPTED"
+            elif ev_type == "REJECT":
+                state = "REJECTED"
+            elif ev_type == "UNDO":
+                state = "PENDING"
+        final_states[str(rec_id).strip()] = state
+    return final_states
+
+
+def compute_impression_based_acceptance_and_preview(
+    impressions_df: pd.DataFrame,
+    decision_events_df: pd.DataFrame,
+    *,
+    canonical_batch_ids: Sequence[str],
+    previewed_recommendation_ids: Optional[Sequence[str]] = None,
+    min_visibility_ratio: float = 0.50,
+    min_visible_duration_ms: int = 1000,
+) -> Dict[str, Any]:
+    """
+    Phase 4.4 (QD-3 Patch 6 FIX-01/03/04/05/06/15):
+      Stage 1 — EventId Integrity Validation BEFORE CanonicalBatch filtering:
+        Checks missing EventId and cross-payload EventId conflicts across ALL raw impressions
+        (including non-canonical batches) so integrity errors are never masked.
+      Stage 2 — Canonical Selection, EventId Deduplication, and K_impression_agg Aggregation:
+        Key = (ExperimentSessionId, DashboardCondition, CanonicalBatchId, RecommendationId).
+        AcceptanceRate = N_accepted / N_actually_displayed (None when denominator == 0).
+        PreviewRate    = N_previewed / N_actually_displayed (None when denominator == 0).
+    """
+    dqi_records: List[Dict[str, Any]] = []
+    if impressions_df.empty:
+        return {
+            "n_actually_displayed": 0,
+            "n_accepted": 0,
+            "n_previewed": 0,
+            "acceptance_rate": None,
+            "preview_rate": None,
+            "raw_impression_events_collapsed": 0,
+            "dqi_records": dqi_records,
+            "by_session_condition": [],
+        }
+
+    df = impressions_df.copy()
+    # Stage 1: EventId Integrity Validation BEFORE CanonicalBatch filtering (FIX-15)
+    missing_eid = df["EventId"].isna() | (df["EventId"].astype(str).str.strip() == "")
+    if missing_eid.any():
+        dqi_records.append(
+            {"code": "DQI_MISSING_EVENT_ID", "count": int(missing_eid.sum())}
+        )
+
+    valid_eid_df = df.loc[~missing_eid].copy()
+    valid_eid_df["_eid"] = valid_eid_df["EventId"].astype(str).str.strip()
+    payload_cols = [
+        c
+        for c in (
+            "ExperimentSessionId",
+            "DashboardCondition",
+            "CanonicalBatchId",
+            "RecommendationId",
+            "WidgetCode",
+        )
+        if c in valid_eid_df.columns
+    ]
+    conflicting_eids = set()
+    for eid, grp in valid_eid_df.groupby("_eid", sort=False):
+        if len(grp) > 1:
+            unique_payloads = grp[payload_cols].astype(str).drop_duplicates()
+            if len(unique_payloads) > 1:
+                conflicting_eids.add(eid)
+                dqi_records.append(
+                    {
+                        "code": "DQI_EVENT_ID_PAYLOAD_CONFLICT",
+                        "event_id": eid,
+                        "distinct_payloads": int(len(unique_payloads)),
+                    }
+                )
+
+    # Exclude conflicting EventIds from Primary Metrics
+    clean_df = valid_eid_df.loc[~valid_eid_df["_eid"].isin(conflicting_eids)].copy()
+
+    # Stage 2: Filter to CanonicalBatch + Eligibility + Thresholds, deduplicate EventId
+    canon_set = {str(b).strip() for b in canonical_batch_ids}
+    clean_df = clean_df[
+        clean_df["CanonicalBatchId"].astype(str).str.strip().isin(canon_set)
+    ].copy()
+    if "IsResearchEligible" in clean_df.columns:
+        clean_df = clean_df[clean_df["IsResearchEligible"].map(_is_true_bool)].copy()
+    clean_df = clean_df[
+        (pd.to_numeric(clean_df["VisibilityRatio"], errors="coerce") >= min_visibility_ratio)
+        & (pd.to_numeric(clean_df["VisibleDurationMs"], errors="coerce") >= min_visible_duration_ms)
+    ].copy()
+
+    # Event-level deduplication by EventId
+    dedup_df = clean_df.drop_duplicates(subset=["_eid"], keep="first").copy()
+
+    # Recommendation-level aggregation by K_impression_agg = (Session, Condition, Batch, RecommendationId)
+    key_cols = ["ExperimentSessionId", "DashboardCondition", "CanonicalBatchId", "RecommendationId"]
+    unique_recs = dedup_df.drop_duplicates(subset=key_cols, keep="first").copy()
+    raw_collapsed = int(len(dedup_df) - len(unique_recs))
+
+    final_states = replay_decision_event_history(decision_events_df)
+    previewed_set = {str(r).strip() for r in (previewed_recommendation_ids or [])}
+
+    n_disp = int(len(unique_recs))
+    displayed_rec_ids = unique_recs["RecommendationId"].astype(str).str.strip().tolist()
+    n_acc = sum(1 for rid in displayed_rec_ids if final_states.get(rid) == "ACCEPTED")
+    n_prev = sum(1 for rid in displayed_rec_ids if rid in previewed_set)
+
+    # Per (Session, Condition) breakdown for RQ4 paired testing
+    by_sc: List[Dict[str, Any]] = []
+    if not unique_recs.empty:
+        for (sid, cond), grp in unique_recs.groupby(
+            ["ExperimentSessionId", "DashboardCondition"], sort=True
+        ):
+            rids = grp["RecommendationId"].astype(str).str.strip().tolist()
+            d_cnt = len(rids)
+            a_cnt = sum(1 for rid in rids if final_states.get(rid) == "ACCEPTED")
+            p_cnt = sum(1 for rid in rids if rid in previewed_set)
+            by_sc.append(
+                {
+                    "ExperimentSessionId": str(sid),
+                    "DashboardCondition": str(cond),
+                    "n_actually_displayed": d_cnt,
+                    "n_accepted": a_cnt,
+                    "n_previewed": p_cnt,
+                    "acceptance_rate": _safe_rate(a_cnt, d_cnt),
+                    "preview_rate": _safe_rate(p_cnt, d_cnt),
+                }
+            )
+
+    return {
+        "n_actually_displayed": n_disp,
+        "n_accepted": n_acc,
+        "n_previewed": n_prev,
+        "acceptance_rate": _safe_rate(n_acc, n_disp),
+        "preview_rate": _safe_rate(n_prev, n_disp),
+        "raw_impression_events_collapsed": raw_collapsed,
+        "dqi_records": dqi_records,
+        "by_session_condition": by_sc,
+    }

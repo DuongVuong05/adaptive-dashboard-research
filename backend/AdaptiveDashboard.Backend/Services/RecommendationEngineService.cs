@@ -39,7 +39,8 @@ public record ComputedWidgetRecommendation(
     string ModelName,
     string ModelVersion,
     string Status,
-    string Reason);
+    string Reason,
+    double? RawExplicitScore = null);
 
 public record RecommendationBatchResult(
     Guid BatchId,
@@ -56,6 +57,14 @@ public class RecommendationEngineService
     private const double BetaImplicitWeight = 0.4;
     private const double GammaExplicitWeight = 0.2;
     private static readonly double RecencyDecayLambda = Math.Log(2.0) / 7.0; // 7-day half-life
+    public const string DefaultWeightsVersion = "QD2-W_BASE-v1.0";
+
+    /// <summary>
+    /// Phase 4.4 (QD-3b / PA2): Unified MatchIndex derived strictly from S_stored = RoundToEven(S_raw, 4)
+    /// without any artificial 50% floor. Identical across generation and reuse branches.
+    /// </summary>
+    public static int ComputeMatchIndex(double storedScore) =>
+        (int)Math.Round(Math.Clamp(storedScore * 100.0, 0.0, 100.0), 0, MidpointRounding.ToEven);
 
     /// <summary>
     /// Phase 1.5 Cold-Start Threshold: a user must accumulate at least 2 meaningful
@@ -333,8 +342,9 @@ public class RecommendationEngineService
         for (int idx = 0; idx < ordered.Count; idx++)
         {
             var item = ordered[idx];
-            // Phase 1.5 Honest MatchPercentage: reflect FinalScore directly without artificial 50% floor
-            int matchPct = (int)Math.Round(Math.Clamp(item.FinalScore * 100.0, 0.0, 100.0));
+            // Phase 4.4 (QD-3b): S_stored = RoundToEven(S_raw, 4); MatchIndex = RoundToEven(Clamp(S_stored * 100, 0, 100), 0)
+            double storedScore = Math.Round(item.FinalScore, 4, MidpointRounding.ToEven);
+            int matchPct = ComputeMatchIndex(storedScore);
             results.Add(new ComputedWidgetRecommendation(
                 RecommendationId: Guid.NewGuid(),
                 BatchId: batchId,
@@ -343,16 +353,17 @@ public class RecommendationEngineService
                 WidgetTitle: item.Candidate.WidgetName,
                 WidgetCategory: item.Candidate.Category.ToUpperInvariant(),
                 Rank: idx + 1,
-                Score: Math.Round(item.FinalScore, 4),
-                RoleScore: Math.Round(item.R, 4),
-                ImplicitScoreNormalized: Math.Round(item.I, 4),
-                ExplicitScoreNormalized: Math.Round(item.E, 4),
+                Score: storedScore,
+                RoleScore: Math.Round(item.R, 4, MidpointRounding.ToEven),
+                ImplicitScoreNormalized: Math.Round(item.I, 4, MidpointRounding.ToEven),
+                ExplicitScoreNormalized: Math.Round(item.E, 4, MidpointRounding.ToEven),
                 MatchPercentage: matchPct,
                 AlgorithmCode: algCode,
                 ModelName: modelName,
                 ModelVersion: modelVersion,
                 Status: RecommendationStatuses.Pending,
-                Reason: item.Reason));
+                Reason: item.Reason,
+                RawExplicitScore: item.Candidate.RawExplicitScore));
         }
 
         return results;
@@ -365,7 +376,9 @@ public class RecommendationEngineService
         bool forceRefresh = false,
         CancellationToken ct = default,
         Guid? experimentSessionId = null,
-        string? dashboardCondition = null)
+        string? dashboardCondition = null,
+        bool isProfileFrozen = false,
+        bool enforceControlledColdStart = false)
     {
         var normCondition = string.IsNullOrWhiteSpace(dashboardCondition)
             ? null
@@ -441,7 +454,7 @@ public class RecommendationEngineService
                 .FirstOrDefaultAsync(ct);
 
             if (latestBatchRow != null &&
-                (!latestStateChange.HasValue || latestBatchRow.CreatedAt >= latestStateChange.Value))
+                (isProfileFrozen || !latestStateChange.HasValue || latestBatchRow.CreatedAt >= latestStateChange.Value))
             {
                 var existingBatchItems = await _db.Recommendations
                     .AsNoTracking()
@@ -474,19 +487,26 @@ public class RecommendationEngineService
                     var mappedExisting = existingBatchItems.Select(r =>
                     {
                         double rScore = 0.0, iScore = 0.0, eScore = 0.5;
+                        double? rawExp = null;
+                        int? storedMatchPct = null;
                         try
                         {
                             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(r.ContextMetadata) ? "{}" : r.ContextMetadata);
-                            if (doc.RootElement.TryGetProperty("roleScore", out var rs)) rScore = rs.GetDouble();
-                            if (doc.RootElement.TryGetProperty("implicitScore", out var ims)) iScore = ims.GetDouble();
-                            if (doc.RootElement.TryGetProperty("explicitScore", out var exs)) eScore = exs.GetDouble();
+                            if (doc.RootElement.TryGetProperty("roleScore", out var rs) && rs.ValueKind == JsonValueKind.Number) rScore = rs.GetDouble();
+                            if (doc.RootElement.TryGetProperty("implicitScore", out var ims) && ims.ValueKind == JsonValueKind.Number) iScore = ims.GetDouble();
+                            if (doc.RootElement.TryGetProperty("explicitScore", out var exs) && exs.ValueKind == JsonValueKind.Number) eScore = exs.GetDouble();
+                            if (doc.RootElement.TryGetProperty("rawExplicitScore", out var rawEx) && rawEx.ValueKind == JsonValueKind.Number) rawExp = rawEx.GetDouble();
+                            if (doc.RootElement.TryGetProperty("matchPercentage", out var mp) && mp.ValueKind == JsonValueKind.Number) storedMatchPct = mp.GetInt32();
                         }
                         catch
                         {
                             // Ignore malformed metadata
                         }
 
-                        int matchPct = (int)Math.Round(Math.Clamp(r.Score * 100.0, 50.0, 99.0));
+                        // Phase 4.4 (QD-3b / W3-1 fix): read ContextMetadata.matchPercentage first;
+                        // fallback to identical ComputeMatchIndex(RoundToEven(r.Score, 4)) with NO 50% floor.
+                        double storedScore = Math.Round(r.Score, 4, MidpointRounding.ToEven);
+                        int matchPct = storedMatchPct ?? ComputeMatchIndex(storedScore);
                         return new ComputedWidgetRecommendation(
                             RecommendationId: r.Id,
                             BatchId: r.BatchId,
@@ -495,7 +515,7 @@ public class RecommendationEngineService
                             WidgetTitle: r.Widget?.Name ?? string.Empty,
                             WidgetCategory: (r.Widget?.Category ?? "ACADEMIC").ToUpperInvariant(),
                             Rank: r.Rank,
-                            Score: Math.Round(r.Score, 4),
+                            Score: storedScore,
                             RoleScore: rScore,
                             ImplicitScoreNormalized: iScore,
                             ExplicitScoreNormalized: eScore,
@@ -504,7 +524,8 @@ public class RecommendationEngineService
                             ModelName: r.ModelName,
                             ModelVersion: r.ModelVersion,
                             Status: r.Status,
-                            Reason: r.RecommendationReason ?? string.Empty);
+                            Reason: r.RecommendationReason ?? string.Empty,
+                            RawExplicitScore: rawExp);
                     }).ToList();
 
                     return new RecommendationBatchResult(
@@ -581,10 +602,10 @@ public class RecommendationEngineService
                 LastInteractedAt: lastInteracted);
         }).ToList();
 
-        // Phase 1.5 Cold-Start Safety Rule: do not emit automatic personalized PENDING batches
-        // before a user has sufficient behavioral/explicit signals (user stays on D1 role baseline).
+        // Phase 1.5 + Phase 4.4 (QD3-07): Cold-Start Safety Rule.
+        // In controlled sessions (enforceControlledColdStart == true), forceRefresh CANNOT bypass cold-start guard.
         bool isBehaviorAdaptiveAlg = algCode is "A1" or "A2" or "A3" or "RECENCY_AWARE";
-        if (!forceRefresh && isBehaviorAdaptiveAlg && IsColdStartUser(candidates))
+        if ((!forceRefresh || enforceControlledColdStart) && isBehaviorAdaptiveAlg && IsColdStartUser(candidates))
         {
             return new RecommendationBatchResult(
                 BatchId: Guid.Empty,
@@ -634,9 +655,11 @@ public class RecommendationEngineService
             {
                 algorithm = item.AlgorithmCode,
                 dashboardCondition = normCondition,
+                weightsVersion = DefaultWeightsVersion,
                 roleScore = item.RoleScore,
                 implicitScore = item.ImplicitScoreNormalized,
                 explicitScore = item.ExplicitScoreNormalized,
+                rawExplicitScore = item.RawExplicitScore,
                 matchPercentage = item.MatchPercentage
             }),
             CreatedAt = nowUtc

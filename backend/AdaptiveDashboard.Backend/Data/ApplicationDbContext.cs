@@ -29,6 +29,8 @@ public class ApplicationDbContext : IdentityDbContext<
     public DbSet<DashboardLayoutItem> DashboardLayoutItems => Set<DashboardLayoutItem>();
     public DbSet<Recommendation> Recommendations => Set<Recommendation>();
     public DbSet<RecommendationFeedback> RecommendationFeedbacks => Set<RecommendationFeedback>();
+    public DbSet<DecisionEventHistory> DecisionEventHistory => Set<DecisionEventHistory>();
+    public DbSet<RecommendationImpressionEvent> RecommendationImpressionEvents => Set<RecommendationImpressionEvent>();
     public DbSet<ExperimentSubjectMapping> ExperimentSubjectMappings => Set<ExperimentSubjectMapping>();
     public DbSet<ExperimentSession> ExperimentSessions => Set<ExperimentSession>();
     public DbSet<ExperimentSurveyResponse> ExperimentSurveyResponses => Set<ExperimentSurveyResponse>();
@@ -345,6 +347,9 @@ public class ApplicationDbContext : IdentityDbContext<
                 t.HasCheckConstraint(
                     "CK_DashboardLayouts_TriggerSource",
                     "\"TriggerSource\" IN ('SYSTEM_DEFAULT', 'ROLE_TEMPLATE', 'USER_MANUAL', 'AI_ADAPTATION', 'ROLLBACK')");
+                t.HasCheckConstraint(
+                    "CK_DashboardLayouts_DashboardCondition",
+                    "\"DashboardCondition\" IS NULL OR \"DashboardCondition\" IN ('D0', 'D1', 'D2', 'D2_OFF', 'D2_ON')");
             });
 
             entity.HasKey(l => l.Id);
@@ -352,8 +357,12 @@ public class ApplicationDbContext : IdentityDbContext<
             entity.Property(l => l.LayoutName).HasMaxLength(150).IsRequired();
             entity.Property(l => l.TriggerSource).HasMaxLength(30).IsRequired();
             entity.Property(l => l.Metadata).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb").IsRequired();
+            entity.Property(l => l.DashboardCondition).HasMaxLength(20);
 
             entity.HasIndex(l => new { l.UserId, l.RoleId, l.DashboardMode, l.VersionNumber }).IsUnique();
+            entity.HasIndex(l => l.ExperimentSessionId)
+                .HasFilter("\"ExperimentSessionId\" IS NOT NULL")
+                .HasDatabaseName("IX_DashboardLayouts_ExperimentSessionId");
 
             // Filtered unique index: at most ONE active layout per (UserId, RoleId, DashboardMode)
             entity.HasIndex(l => new { l.UserId, l.RoleId, l.DashboardMode })
@@ -375,6 +384,11 @@ public class ApplicationDbContext : IdentityDbContext<
                 .WithMany(l => l.ChildLayouts)
                 .HasForeignKey(l => l.ParentLayoutId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(l => l.ExperimentSession)
+                .WithMany()
+                .HasForeignKey(l => l.ExperimentSessionId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<DashboardLayoutItem>(entity =>
@@ -503,6 +517,80 @@ public class ApplicationDbContext : IdentityDbContext<
                 .HasForeignKey(f => f.SessionId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
+
+        builder.Entity<DecisionEventHistory>(entity =>
+        {
+            entity.ToTable("DecisionEventHistory", t =>
+            {
+                t.HasCheckConstraint("CK_DecisionEventHistory_EventType", "\"EventType\" IN ('ACCEPT', 'REJECT', 'UNDO')");
+                t.HasCheckConstraint("CK_DecisionEventHistory_EventSequence", "\"EventSequence\" > 0");
+                t.HasCheckConstraint(
+                    "CK_DecisionEventHistory_DashboardCondition",
+                    "\"DashboardCondition\" IS NULL OR \"DashboardCondition\" IN ('D0', 'D1', 'D2', 'D2_OFF', 'D2_ON')");
+            });
+
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.DashboardCondition).HasMaxLength(20);
+            entity.Property(e => e.WidgetCode).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.EventType).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ClientSemanticHash).HasMaxLength(64).IsRequired();
+
+            entity.HasIndex(e => e.EventId).IsUnique().HasDatabaseName("UQ_DecisionEventHistory_EventId");
+            entity.HasIndex(e => new { e.RecommendationId, e.EventSequence }).IsUnique().HasDatabaseName("UQ_DecisionEventHistory_Rec_Seq");
+            entity.HasIndex(e => new { e.ExperimentSessionId, e.DashboardCondition, e.RecommendationId, e.EventSequence })
+                .IsUnique()
+                .HasFilter("\"ExperimentSessionId\" IS NOT NULL AND \"DashboardCondition\" IS NOT NULL")
+                .HasDatabaseName("UQ_DecisionEventHistory_Session_Cond_Rec_Seq");
+
+            entity.HasOne(e => e.Recommendation)
+                .WithMany()
+                .HasForeignKey(e => e.RecommendationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ExperimentSession)
+                .WithMany()
+                .HasForeignKey(e => e.ExperimentSessionId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ActorUser)
+                .WithMany()
+                .HasForeignKey(e => e.ActorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<RecommendationImpressionEvent>(entity =>
+        {
+            entity.ToTable("RecommendationImpressionEvents", t =>
+            {
+                t.HasCheckConstraint("CK_RecImpressions_DashboardCondition", "\"DashboardCondition\" IN ('D2_OFF', 'D2_ON')");
+                t.HasCheckConstraint("CK_RecImpressions_Rank", "\"Rank\" > 0");
+                t.HasCheckConstraint("CK_RecImpressions_VisibilityRatio", "\"VisibilityRatio\" >= 0.0 AND \"VisibilityRatio\" <= 1.0");
+                t.HasCheckConstraint("CK_RecImpressions_VisibleDurationMs", "\"VisibleDurationMs\" >= 0");
+            });
+
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.DashboardCondition).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.WidgetCode).HasMaxLength(50).IsRequired();
+
+            entity.HasIndex(e => e.EventId).IsUnique().HasDatabaseName("UQ_RecommendationImpressionEvents_EventId");
+            entity.HasIndex(e => new { e.ExperimentSessionId, e.DashboardCondition, e.CanonicalBatchId, e.RecommendationId })
+                .HasDatabaseName("IX_RecImpressions_Session_Cond_Batch_Rec");
+
+            entity.HasOne(e => e.ExperimentSession)
+                .WithMany()
+                .HasForeignKey(e => e.ExperimentSessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Recommendation)
+                .WithMany()
+                .HasForeignKey(e => e.RecommendationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     private static void ConfigureExperiments(ModelBuilder builder)
@@ -566,6 +654,8 @@ public class ApplicationDbContext : IdentityDbContext<
             entity.Property(s => s.D2Stage).HasMaxLength(20).HasDefaultValue("LEARNING").IsRequired();
             entity.Property(s => s.IsProfileFrozen).HasDefaultValue(false).IsRequired();
             entity.Property(s => s.D2ExplanationOrder).HasMaxLength(20);
+            entity.Property(s => s.WeightsVersion).HasMaxLength(40).HasDefaultValue("QD2-W_BASE-v1.0").IsRequired();
+            entity.Property(s => s.FrozenProfileSnapshotJson).HasColumnType("jsonb");
             entity.Property(s => s.Status).HasMaxLength(30).IsRequired();
 
             entity.HasIndex(s => s.ParticipantCode);

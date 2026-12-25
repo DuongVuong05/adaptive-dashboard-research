@@ -11,7 +11,8 @@ import {
 type DrawerTab = 'SESSION' | 'DB_HISTORY' | 'PREFERENCES';
 
 export const InteractionDrawer: React.FC = () => {
-  const { isLoggerOpen, setIsLoggerOpen, interactionLogs } = useDashboard();
+  const { isLoggerOpen, setIsLoggerOpen, interactionLogs, hasActiveExperimentSession, showExplanations } = useDashboard();
+  const isPreferencesTabHidden = hasActiveExperimentSession && !showExplanations;
   const [activeTab, setActiveTab] = useState<DrawerTab>('SESSION');
 
   // DB History state
@@ -59,13 +60,19 @@ export const InteractionDrawer: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (isPreferencesTabHidden && activeTab === 'PREFERENCES') {
+      setActiveTab('SESSION');
+    }
+  }, [isPreferencesTabHidden, activeTab]);
+
+  useEffect(() => {
     if (!isLoggerOpen) return;
     if (activeTab === 'DB_HISTORY') {
       loadDbHistory();
-    } else if (activeTab === 'PREFERENCES') {
+    } else if (activeTab === 'PREFERENCES' && !isPreferencesTabHidden) {
       loadPreferences();
     }
-  }, [isLoggerOpen, activeTab, loadDbHistory, loadPreferences]);
+  }, [isLoggerOpen, activeTab, isPreferencesTabHidden, loadDbHistory, loadPreferences]);
 
   if (!isLoggerOpen) return null;
 
@@ -223,6 +230,7 @@ export const InteractionDrawer: React.FC = () => {
           <span>Lịch sử DB</span>
         </button>
 
+        {!isPreferencesTabHidden && (
         <button
           onClick={() => setActiveTab('PREFERENCES')}
           style={{
@@ -244,6 +252,7 @@ export const InteractionDrawer: React.FC = () => {
           <Sliders size={13} />
           <span>Sở thích (M5)</span>
         </button>
+        )}
       </div>
 
       {/* Tab 1: Current Session Stream (Preserved) */}

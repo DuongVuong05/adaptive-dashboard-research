@@ -287,7 +287,8 @@ export const ExperimentModal: React.FC<ExperimentModalProps> = ({ isOpen, onClos
     isControlledProtocol && surveyStatus?.currentCondition
       ? surveyStatus.currentCondition
       : selectedCondition;
-  const isCoordinatorRole = currentRole === 'LEADERSHIP';
+  // Phase 4.4 (B5 / F3-08): LEADERSHIP participants follow the controlled protocol (only ADMIN is coordinator).
+  const isCoordinatorRole = false;
 
   // Phase 4.3B (Batch B2, ESC-04/M-5): D2 LEARNING phase countdown. The server is the source of
   // truth for the gate — the UI only displays the stage and disables the freeze button until

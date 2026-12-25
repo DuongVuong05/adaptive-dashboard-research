@@ -314,9 +314,47 @@ public class Phase43B13SessionGuardTests : IAsyncLifetime
     [Fact]
     public async Task B13_04_LeadershipAtD0_FeedNotBlocked()
     {
-        var (userId, token) = await CreateAndLoginTestUserAsync(
-            DatabaseSeeder.LeadershipRoleId, RoleCodes.Leadership, "b13_04_lead");
-        await ProvisionSessionAsync(userId, DatabaseSeeder.LeadershipRoleId, "B13C04", "D0");
+        // Phase 4.4 (B5 / F3-08): Only ADMIN is exempt from D0 feed block
+        // (LEADERSHIP participants are now blocked at D0 — verified in V3_09).
+        var adminUserId = Guid.NewGuid();
+        var adminTag = Guid.NewGuid().ToString("N")[..8];
+        var adminUser = new ApplicationUser
+        {
+            Id = adminUserId,
+            UserName = $"b13_04_admin_{adminTag}",
+            NormalizedUserName = $"B13_04_ADMIN_{adminTag}".ToUpperInvariant(),
+            Email = $"b13_04_admin_{adminTag}@test.local",
+            NormalizedEmail = $"B13_04_ADMIN_{adminTag}@TEST.LOCAL",
+            EmailConfirmed = true,
+            FullName = $"B13 Admin {adminTag}",
+            AccountStatus = AccountStatuses.Active,
+            ResearchConsent = true,
+            ResearchConsentAt = DateTimeOffset.UtcNow,
+            ActiveRoleId = null
+        };
+        _db!.Users.Add(adminUser);
+        await _db.SaveChangesAsync();
+        _db.UserRoles.Add(new ApplicationUserRole { UserId = adminUserId, RoleId = DatabaseSeeder.AdminRoleId, AssignedAt = DateTimeOffset.UtcNow });
+        await _db.SaveChangesAsync();
+        adminUser.ActiveRoleId = DatabaseSeeder.AdminRoleId;
+        await _db.SaveChangesAsync();
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestJwtKey));
+        var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(
+            issuer: TestIssuer,
+            audience: TestAudience,
+            claims: new[]
+            {
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, adminUserId.ToString()),
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, adminUser.UserName!),
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, RoleCodes.Admin),
+                new System.Security.Claims.Claim("role_id", DatabaseSeeder.AdminRoleId.ToString())
+            },
+            expires: DateTime.UtcNow.AddHours(1),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+        var userId = adminUserId;
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(jwt);
+        await ProvisionSessionAsync(userId, DatabaseSeeder.AdminRoleId, "B13C04", "D0");
 
         // researcher/coordinator exception: LEADERSHIP at D0 still gets the full feed
         var feedRes = await _client!.SendAsync(AuthRequest(

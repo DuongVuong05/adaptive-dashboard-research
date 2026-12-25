@@ -2045,6 +2045,45 @@ public class ExperimentsController : ControllerBase
         session.D2Stage = ExperimentD2Stages.Evaluation;
         session.IsProfileFrozen = true;
         session.ProfileFrozenAt ??= now;
+        session.WeightsVersion = RecommendationEngineService.DefaultWeightsVersion;
+
+        // Phase 4.4 (B3 / QD-2 PA-D): Persist immutable FrozenProfileSnapshotJson (R_E_snapshot + WeightsVersion)
+        var rolePermissions = await _db.WidgetRolePermissions
+            .AsNoTracking()
+            .Include(p => p.Widget)
+            .Where(p => p.RoleId == session.RoleId && p.IsAllowed)
+            .OrderBy(p => p.RolePriorityOrder)
+            .ToListAsync(ct);
+
+        var userPrefs = await _db.UserPreferences
+            .AsNoTracking()
+            .Where(p => p.UserId == userId && p.RoleId == session.RoleId)
+            .ToDictionaryAsync(p => p.WidgetId, ct);
+
+        session.FrozenProfileSnapshotJson = JsonSerializer.Serialize(new
+        {
+            schemaVersion = "qd2-frozen-snapshot-v1.0",
+            weightsVersion = session.WeightsVersion,
+            profileFrozenAtUtc = session.ProfileFrozenAt.Value.ToString("o"),
+            sessionId = session.Id.ToString(),
+            participantCode = session.ParticipantCode,
+            roleId = session.RoleId.ToString(),
+            widgets = rolePermissions.Select(perm =>
+            {
+                userPrefs.TryGetValue(perm.WidgetId, out var pref);
+                return new
+                {
+                    widgetId = perm.WidgetId.ToString(),
+                    widgetCode = perm.Widget.Code,
+                    rolePriorityOrder = perm.RolePriorityOrder,
+                    roleScore = Math.Round(RecommendationEngineService.ComputeRoleScore(perm.RolePriorityOrder), 4, MidpointRounding.ToEven),
+                    rawImplicitScore = pref?.ImplicitScore ?? 0.0,
+                    rawExplicitScore = pref?.ExplicitScore,
+                    viewCount = pref?.ViewCount ?? 0,
+                    meaningfulInteractionCount = pref?.MeaningfulInteractionCount ?? 0
+                };
+            }).ToList()
+        });
 
         await _db.SaveChangesAsync(ct);
         if (tx != null)
@@ -2739,12 +2778,20 @@ public class ExperimentsController : ControllerBase
             return string.Empty;
         }
 
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        // Phase 4.4 (Đợt C): Neutralize CSV Formula Injection (OWASP) for leading =, +, -, @, \t, \r
+        string sanitized = value;
+        char firstChar = sanitized[0];
+        if (firstChar is '=' or '+' or '-' or '@' or '\t' or '\r')
         {
-            return $"\"{value.Replace("\"", "\"\"")}\"";
+            sanitized = "'" + sanitized;
         }
 
-        return value;
+        if (sanitized.Contains(',') || sanitized.Contains('"') || sanitized.Contains('\n') || sanitized.Contains('\r'))
+        {
+            return $"\"{sanitized.Replace("\"", "\"\"")}\"";
+        }
+
+        return sanitized;
     }
 
     private static bool ResolveExportShowExplanationsForCondition(string? condition, bool sessionShowExplanations)

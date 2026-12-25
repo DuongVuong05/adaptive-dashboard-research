@@ -4,10 +4,13 @@ using AdaptiveDashboard.Backend.Models;
 using AdaptiveDashboard.Backend.Security;
 using AdaptiveDashboard.Backend.Seeding;
 using AdaptiveDashboard.Backend.Services;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace AdaptiveDashboard.Backend.Controllers;
 
@@ -27,9 +30,26 @@ public class RecommendationsController : ControllerBase
         _engine = engine ?? new RecommendationEngineService(db);
     }
 
-    public record AcceptRecommendationRequest(int? InteractionLatencyMs = null, string? Algorithm = null);
-    public record RejectRecommendationRequest(string? RejectionReason = null, int? InteractionLatencyMs = null);
+    public record AcceptRecommendationRequest(int? InteractionLatencyMs = null, string? Algorithm = null, Guid? EventId = null);
+    public record RejectRecommendationRequest(string? RejectionReason = null, int? InteractionLatencyMs = null, Guid? EventId = null);
+    public record UndoRecommendationRequest(Guid? EventId = null);
     public record PreviewRecommendationRequest(string? Algorithm = "A3", string? RecommendationId = null);
+
+    /// <summary>
+    /// Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): 10-field impression telemetry payload.
+    /// </summary>
+    public record RecordImpressionRequest(
+        Guid? EventId,
+        Guid? ExperimentSessionId,
+        string? DashboardCondition,
+        Guid? CanonicalBatchId,
+        Guid? RecommendationId,
+        string? WidgetCode,
+        int? Rank,
+        double? VisibilityRatio,
+        int? VisibleDurationMs,
+        bool? IsResearchEligible,
+        string? OccurredAt);
 
     public record AdaptedLayoutItemDto(
         string WidgetId,
@@ -88,7 +108,7 @@ public class RecommendationsController : ControllerBase
     /// (ActiveSessionId for phase-isolated telemetry, ShowExplanations synced with D2_OFF/D2_ON,
     /// plus AlgorithmVersion enforcement for non-researchers).
     /// </summary>
-    private async Task<(Guid? ActiveSessionId, bool ShowExplanations, string? AlgorithmVersion, string? CurrentCondition, bool IsProfileFrozen)> ResolveActiveSessionControlAsync(
+    private async Task<(Guid? ActiveSessionId, bool ShowExplanations, string? AlgorithmVersion, string? CurrentCondition, bool IsProfileFrozen, string? ExperimentPhase)> ResolveActiveSessionControlAsync(
         Guid userId,
         CancellationToken ct)
     {
@@ -100,32 +120,33 @@ public class RecommendationsController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(participantCode))
         {
-            return (null, true, null, null, false);
+            return (null, true, null, null, false, null);
         }
 
         var activeSession = await _db.ExperimentSessions
             .AsNoTracking()
             .Where(s => s.ParticipantCode == participantCode && s.Status == ExperimentSessionStatuses.InProgress)
             .OrderByDescending(s => s.StartedAt)
-            .Select(s => new { s.Id, s.ShowExplanations, s.CurrentCondition, s.AlgorithmVersion, s.IsProfileFrozen })
+            .Select(s => new { s.Id, s.ShowExplanations, s.CurrentCondition, s.AlgorithmVersion, s.IsProfileFrozen, s.ExperimentPhase })
             .FirstOrDefaultAsync(ct);
 
         if (activeSession == null)
         {
-            return (null, true, null, null, false);
+            return (null, true, null, null, false, null);
         }
 
         bool effectiveShow = ExperimentControlService.ResolveShowExplanationsForCondition(
             activeSession.CurrentCondition,
             activeSession.ShowExplanations);
 
-        return (activeSession.Id, effectiveShow, activeSession.AlgorithmVersion, activeSession.CurrentCondition, activeSession.IsProfileFrozen);
+        return (activeSession.Id, effectiveShow, activeSession.AlgorithmVersion, activeSession.CurrentCondition, activeSession.IsProfileFrozen, activeSession.ExperimentPhase);
     }
 
     private static bool IsAdaptationBlockedInCurrentCondition(Guid? activeSessionId, string roleCode, string? currentCondition)
     {
+        // Phase 4.4 (B5 / F3-08): Only ADMIN bypasses controlled-session adaptation lock.
         return activeSessionId.HasValue &&
-               roleCode is not (RoleCodes.Admin or RoleCodes.Leadership) &&
+               roleCode != RoleCodes.Admin &&
                (string.Equals(currentCondition, ExperimentConditions.D0, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(currentCondition, ExperimentConditions.D1, StringComparison.OrdinalIgnoreCase));
     }
@@ -167,21 +188,19 @@ public class RecommendationsController : ControllerBase
             ? DatabaseSeeder.LeadershipRoleId
             : roleId;
 
-        var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, _) = await ResolveActiveSessionControlAsync(userId, ct);
+        var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, isProfileFrozen, sessionExperimentPhase) = await ResolveActiveSessionControlAsync(userId, ct);
 
-        // Batch C + Phase 4.3B (Batch B3, ESC-02): Lock ranking algorithm to the session's
-        // configured AlgorithmVersion (A3) for non-researcher participants — GET feed, Preview
-        // and Accept share the same pin rule (PinAlgorithmForControlledSession).
-        if (activeSessionId.HasValue && roleCode is not (RoleCodes.Admin or RoleCodes.Leadership))
+        // Batch C + Phase 4.3B + Phase 4.4 (B5 / F3-08): Lock ranking algorithm to the session's
+        // configured AlgorithmVersion (A3) for ALL non-ADMIN participants (including LEADERSHIP).
+        if (activeSessionId.HasValue && roleCode != RoleCodes.Admin)
         {
             canonicalAlg = PinAlgorithmForControlledSession(sessionAlgVersion);
         }
 
-        // Phase 4.3B (Batch B13, D-13b — phương án khuyến nghị (i)): ở điều kiện D0/D1 trong phiên
-        // controlled, recommendations bị chặn ở tầng backend (RecommendationCard là D2-only theo
-        // DEC-01). Trả empty feed để FE không vỡ; ngoại lệ researcher/coordinator giữ nguyên.
+        // Phase 4.3B + Phase 4.4 (B5 / F3-08): In D0/D1 controlled sessions, recommendations are
+        // blocked at the backend for ALL non-ADMIN participants (including LEADERSHIP).
         if (activeSessionId.HasValue &&
-            roleCode is not (RoleCodes.Admin or RoleCodes.Leadership) &&
+            roleCode != RoleCodes.Admin &&
             (string.Equals(sessionCurrentCondition, ExperimentConditions.D0, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(sessionCurrentCondition, ExperimentConditions.D1, StringComparison.OrdinalIgnoreCase)))
         {
@@ -201,6 +220,12 @@ public class RecommendationsController : ControllerBase
             });
         }
 
+        // Phase 4.4 (QD3-07): In MAIN Study controlled sessions, forceRefresh CANNOT bypass cold-start guard;
+        // in PILOT, existing forceRefresh behavior is preserved (W3-4 diagnostic).
+        bool enforceMainColdStart = activeSessionId.HasValue &&
+            roleCode != RoleCodes.Admin &&
+            string.Equals(sessionExperimentPhase, ExperimentPhases.Main, StringComparison.OrdinalIgnoreCase);
+
         var batchResult = await _engine.GetOrGenerateRecommendationsAsync(
             userId: userId,
             roleId: effectiveRoleId,
@@ -208,7 +233,9 @@ public class RecommendationsController : ControllerBase
             forceRefresh: refresh,
             ct: ct,
             experimentSessionId: activeSessionId,
-            dashboardCondition: sessionCurrentCondition);
+            dashboardCondition: sessionCurrentCondition,
+            isProfileFrozen: isProfileFrozen,
+            enforceControlledColdStart: enforceMainColdStart);
 
         return Ok(new
         {
@@ -256,7 +283,7 @@ public class RecommendationsController : ControllerBase
             ? DatabaseSeeder.LeadershipRoleId
             : roleId;
 
-        var (_, showExplanations, _, _, _) = await ResolveActiveSessionControlAsync(userId, ct);
+        var (_, showExplanations, _, _, _, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
         var query = _db.Recommendations
             .AsNoTracking()
@@ -322,7 +349,7 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, _) = await ResolveActiveSessionControlAsync(userId, ct);
+        var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, _, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
         // GAP-P1-04: Block Preview in D0/D1 during controlled experiment sessions
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
@@ -334,10 +361,9 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        // Phase 4.3B (Batch B3, ESC-02): Preview obeys the same controlled-session algorithm
-        // lock as GET feed — a participant in an IN_PROGRESS session cannot override the
-        // configured algorithm (A3); researcher/coordinator keeps free choice.
-        if (activeSessionId.HasValue && roleCode is not (RoleCodes.Admin or RoleCodes.Leadership))
+        // Phase 4.3B + Phase 4.4 (B5 / F3-08): Preview obeys the same controlled-session algorithm
+        // lock as GET feed — only ADMIN bypasses.
+        if (activeSessionId.HasValue && roleCode != RoleCodes.Admin)
         {
             canonicalAlg = PinAlgorithmForControlledSession(sessionAlgVersion);
         }
@@ -442,6 +468,9 @@ public class RecommendationsController : ControllerBase
             return BadRequest(new { message = "Mã gợi ý (recommendationId) không đúng định dạng UUID." });
         }
 
+        // Phase 4.4 (B4 / FIX-11 / FIX-20): Serialize decision mutation per Recommendation with FOR UPDATE
+        await using var tx = await BeginRecommendationSerializedTransactionAsync(recId, ct);
+
         var existing = await _db.Recommendations
             .Include(r => r.Widget)
             .Include(r => r.Feedback)
@@ -476,7 +505,7 @@ public class RecommendationsController : ControllerBase
 
         RecommendationEngineService.TryNormalizeAlgorithm(rawAlg, out var canonicalAlg, out _, out _);
 
-        var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, isProfileFrozen) = await ResolveActiveSessionControlAsync(userId, ct);
+        var (activeSessionId, showExplanations, sessionAlgVersion, sessionCurrentCondition, isProfileFrozen, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
         // GAP-P1-04: Block Accept in D0/D1 during controlled experiment sessions
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
@@ -488,12 +517,49 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        // Phase 4.3B (Batch B3, ESC-02): Accept obeys the same controlled-session algorithm
-        // lock as GET feed — a participant in an IN_PROGRESS session cannot override the
-        // configured algorithm (A3); researcher/coordinator keeps free choice.
-        if (activeSessionId.HasValue && roleCode is not (RoleCodes.Admin or RoleCodes.Leadership))
+        // Phase 4.4 (B5 / F3-08): Only ADMIN bypasses controlled-session algorithm pin.
+        if (activeSessionId.HasValue && roleCode != RoleCodes.Admin)
         {
             canonicalAlg = PinAlgorithmForControlledSession(sessionAlgVersion);
+        }
+
+        // Phase 4.4 (FIX-11 / FIX-20): Pre-check EventId idempotency before mutating state
+        var decisionEventId = body?.EventId ?? Guid.NewGuid();
+        var effectiveSessionId = existing.ExperimentSessionId ?? activeSessionId;
+        var effectiveCondition = existing.DashboardCondition ?? sessionCurrentCondition;
+        var widgetCodeForHash = existing.Widget?.Code ?? "W_UNKNOWN";
+        var semanticHash = ComputeDecisionSemanticHash(
+            effectiveSessionId, effectiveCondition, existing.BatchId, existing.Id, widgetCodeForHash, "ACCEPT");
+
+        if (body?.EventId.HasValue == true)
+        {
+            var dupCheck = await CheckExistingDecisionEventIdAsync(body.EventId.Value, semanticHash, ct);
+            if (dupCheck.Found)
+            {
+                if (!dupCheck.PayloadMatches)
+                {
+                    return Conflict(new
+                    {
+                        message = "EventId đã tồn tại với nội dung nghiệp vụ khác (ClientSemanticPayload conflict).",
+                        eventId = body.EventId.Value.ToString()
+                    });
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    eventId = body.EventId.Value.ToString(),
+                    recommendationId = existing.Id.ToString(),
+                    batchId = existing.BatchId.ToString(),
+                    widgetId = existing.WidgetId.ToString(),
+                    widgetCode = existing.Widget?.Code,
+                    status = existing.Status,
+                    algorithm = canonicalAlg,
+                    respondedAt = existing.RespondedAt?.ToString("o"),
+                    message = "Yêu cầu Accept trùng EventId (idempotent replay)."
+                });
+            }
         }
 
         // BUG-P6-02 Fix: Compute and apply the adapted D2 layout into PostgreSQL with TriggerSource = AI_ADAPTATION
@@ -662,9 +728,11 @@ public class RecommendationsController : ControllerBase
             DashboardMode = DashboardModes.D2RoleAndBehavior,
             VersionNumber = nextVersion,
             LayoutName = $"D2 AI Adapted Layout v{nextVersion} ({canonicalAlg})",
-            // Phase 4.3B (Batch B6): track the source recommendation so Accept idempotency
-            // and Undo can find this exact layout without a new schema column.
+            // Phase 4.3B (Batch B6) + Phase 4.4 (Source Contract #3 / FIX-18):
+            // Track source recommendation in Metadata + ExperimentSessionId/DashboardCondition columns.
             Metadata = BuildAdaptationLayoutMetadata(existing.Id),
+            ExperimentSessionId = effectiveSessionId,
+            DashboardCondition = effectiveCondition,
             IsActive = true,
             TriggerSource = LayoutTriggerSources.AiAdaptation,
             ParentLayoutId = parentActiveLayout.Id,
@@ -685,7 +753,57 @@ public class RecommendationsController : ControllerBase
         };
 
         _db.DashboardLayouts.Add(adaptedLayout);
-        await _db.SaveChangesAsync(ct);
+
+        // Phase 4.4 (B3 / FIX-08 / FIX-09 / FIX-11): Append ACCEPT event to DecisionEventHistory
+        await AppendDecisionEventAsync(
+            eventId: decisionEventId,
+            experimentSessionId: effectiveSessionId,
+            dashboardCondition: effectiveCondition,
+            canonicalBatchId: existing.BatchId,
+            recommendationId: existing.Id,
+            widgetCode: widgetCodeForHash,
+            eventType: "ACCEPT",
+            actorUserId: userId,
+            clientSemanticHash: semanticHash,
+            createdAtUtc: nowUtc,
+            ct: ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            if (tx != null)
+            {
+                await tx.CommitAsync(ct);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && pg.SqlState == "23505")
+        {
+            if (tx != null)
+            {
+                await tx.RollbackAsync(ct);
+            }
+            _db.ChangeTracker.Clear();
+
+            var recovered = await CheckExistingDecisionEventIdAsync(decisionEventId, semanticHash, ct);
+            if (recovered.Found && recovered.PayloadMatches)
+            {
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    eventId = decisionEventId.ToString(),
+                    recommendationId = existing.Id.ToString(),
+                    status = RecommendationStatuses.Accepted,
+                    message = "Yêu cầu Accept trùng EventId (khôi phục sau 23505)."
+                });
+            }
+
+            return Conflict(new
+            {
+                message = "Xung đột đồng thời hoặc trùng EventId với payload khác khi chấp nhận đề xuất.",
+                eventId = decisionEventId.ToString()
+            });
+        }
 
         var updatedLayoutDto = new
         {
@@ -729,6 +847,7 @@ public class RecommendationsController : ControllerBase
     [HttpPost("{id}/undo")]
     public async Task<IActionResult> UndoRecommendationDecision(
         [FromRoute] string id,
+        [FromBody] UndoRecommendationRequest? body = null,
         CancellationToken ct = default)
     {
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
@@ -738,6 +857,8 @@ public class RecommendationsController : ControllerBase
         {
             return BadRequest(new { message = "Mã gợi ý (recommendationId) không đúng định dạng UUID." });
         }
+
+        await using var tx = await BeginRecommendationSerializedTransactionAsync(recId, ct);
 
         var existing = await _db.Recommendations
             .Include(r => r.Widget)
@@ -757,7 +878,7 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        var (activeSessionId, _, _, sessionCurrentCondition, isProfileFrozen) = await ResolveActiveSessionControlAsync(userId, ct);
+        var (activeSessionId, _, _, sessionCurrentCondition, isProfileFrozen, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
         {
@@ -766,6 +887,40 @@ public class RecommendationsController : ControllerBase
                 message = $"Hoàn tác quyết định đề xuất (Undo) bị khóa ở điều kiện {sessionCurrentCondition} trong phiên thực nghiệm kiểm soát.",
                 currentCondition = sessionCurrentCondition
             });
+        }
+
+        var undoEventId = body?.EventId ?? Guid.NewGuid();
+        var effectiveSessionId = existing.ExperimentSessionId ?? activeSessionId;
+        var effectiveCondition = existing.DashboardCondition ?? sessionCurrentCondition;
+        var widgetCodeForHash = existing.Widget?.Code ?? "W_UNKNOWN";
+        var semanticHash = ComputeDecisionSemanticHash(
+            effectiveSessionId, effectiveCondition, existing.BatchId, existing.Id, widgetCodeForHash, "UNDO");
+
+        if (body?.EventId.HasValue == true)
+        {
+            var dupCheck = await CheckExistingDecisionEventIdAsync(body.EventId.Value, semanticHash, ct);
+            if (dupCheck.Found)
+            {
+                if (!dupCheck.PayloadMatches)
+                {
+                    return Conflict(new
+                    {
+                        message = "EventId đã tồn tại với nội dung nghiệp vụ khác (ClientSemanticPayload conflict).",
+                        eventId = body.EventId.Value.ToString()
+                    });
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    undone = true,
+                    eventId = body.EventId.Value.ToString(),
+                    recommendationId = existing.Id.ToString(),
+                    status = existing.Status,
+                    message = "Yêu cầu Undo trùng EventId (idempotent replay)."
+                });
+            }
         }
 
         var feedback = existing.Feedback;
@@ -847,7 +1002,58 @@ public class RecommendationsController : ControllerBase
             });
         }
         existing.Status = RecommendationStatuses.Pending;
-        await _db.SaveChangesAsync(ct);
+
+        // Phase 4.4 (B3 / FIX-08 / FIX-09 / FIX-11): Append UNDO event to DecisionEventHistory
+        await AppendDecisionEventAsync(
+            eventId: undoEventId,
+            experimentSessionId: effectiveSessionId,
+            dashboardCondition: effectiveCondition,
+            canonicalBatchId: existing.BatchId,
+            recommendationId: existing.Id,
+            widgetCode: widgetCodeForHash,
+            eventType: "UNDO",
+            actorUserId: userId,
+            clientSemanticHash: semanticHash,
+            createdAtUtc: nowUtc,
+            ct: ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            if (tx != null)
+            {
+                await tx.CommitAsync(ct);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && pg.SqlState == "23505")
+        {
+            if (tx != null)
+            {
+                await tx.RollbackAsync(ct);
+            }
+            _db.ChangeTracker.Clear();
+
+            var recovered = await CheckExistingDecisionEventIdAsync(undoEventId, semanticHash, ct);
+            if (recovered.Found && recovered.PayloadMatches)
+            {
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    undone = true,
+                    eventId = undoEventId.ToString(),
+                    recommendationId = existing.Id.ToString(),
+                    status = RecommendationStatuses.Pending,
+                    message = "Yêu cầu Undo trùng EventId (khôi phục sau 23505)."
+                });
+            }
+
+            return Conflict(new
+            {
+                message = "Xung đột đồng thời hoặc trùng EventId với payload khác khi hoàn tác đề xuất.",
+                eventId = undoEventId.ToString()
+            });
+        }
 
         return Ok(new
         {
@@ -876,6 +1082,8 @@ public class RecommendationsController : ControllerBase
             return BadRequest(new { message = "Mã gợi ý (recommendationId) không đúng định dạng UUID." });
         }
 
+        await using var tx = await BeginRecommendationSerializedTransactionAsync(recId, ct);
+
         var existing = await _db.Recommendations
             .Include(r => r.Widget)
             .Include(r => r.Feedback)
@@ -894,7 +1102,7 @@ public class RecommendationsController : ControllerBase
             });
         }
 
-        var (activeSessionId, _, _, sessionCurrentCondition, isProfileFrozen) = await ResolveActiveSessionControlAsync(userId, ct);
+        var (activeSessionId, _, _, sessionCurrentCondition, isProfileFrozen, _) = await ResolveActiveSessionControlAsync(userId, ct);
 
         // GAP-P1-04: Block Reject in D0/D1 during controlled experiment sessions
         if (IsAdaptationBlockedInCurrentCondition(activeSessionId, roleCode, sessionCurrentCondition))
@@ -904,6 +1112,46 @@ public class RecommendationsController : ControllerBase
                 message = $"Từ chối đề xuất thích ứng (Reject) bị khóa ở điều kiện {sessionCurrentCondition} trong phiên thực nghiệm kiểm soát.",
                 currentCondition = sessionCurrentCondition
             });
+        }
+
+        var rejectEventId = body?.EventId ?? Guid.NewGuid();
+        var effectiveSessionId = existing.ExperimentSessionId ?? activeSessionId;
+        var effectiveCondition = existing.DashboardCondition ?? sessionCurrentCondition;
+        var widgetCodeForHash = existing.Widget?.Code ?? "W_UNKNOWN";
+        var semanticHash = ComputeDecisionSemanticHash(
+            effectiveSessionId, effectiveCondition, existing.BatchId, existing.Id, widgetCodeForHash, "REJECT");
+
+        if (body?.EventId.HasValue == true)
+        {
+            var dupCheck = await CheckExistingDecisionEventIdAsync(body.EventId.Value, semanticHash, ct);
+            if (dupCheck.Found)
+            {
+                if (!dupCheck.PayloadMatches)
+                {
+                    return Conflict(new
+                    {
+                        message = "EventId đã tồn tại với nội dung nghiệp vụ khác (ClientSemanticPayload conflict).",
+                        eventId = body.EventId.Value.ToString()
+                    });
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    eventId = body.EventId.Value.ToString(),
+                    recommendationId = existing.Id.ToString(),
+                    batchId = existing.BatchId.ToString(),
+                    widgetId = existing.WidgetId.ToString(),
+                    widgetCode = existing.Widget?.Code,
+                    status = existing.Status,
+                    sessionId = activeSessionId?.ToString(),
+                    dashboardCondition = sessionCurrentCondition,
+                    profileFrozen = isProfileFrozen,
+                    respondedAt = existing.RespondedAt?.ToString("o"),
+                    message = "Yêu cầu Reject trùng EventId (idempotent replay)."
+                });
+            }
         }
 
         var nowUtc = DateTimeOffset.UtcNow;
@@ -950,7 +1198,56 @@ public class RecommendationsController : ControllerBase
             }
         }
 
-        await _db.SaveChangesAsync(ct);
+        // Phase 4.4 (B3 / FIX-08 / FIX-09 / FIX-11): Append REJECT event to DecisionEventHistory
+        await AppendDecisionEventAsync(
+            eventId: rejectEventId,
+            experimentSessionId: effectiveSessionId,
+            dashboardCondition: effectiveCondition,
+            canonicalBatchId: existing.BatchId,
+            recommendationId: existing.Id,
+            widgetCode: widgetCodeForHash,
+            eventType: "REJECT",
+            actorUserId: userId,
+            clientSemanticHash: semanticHash,
+            createdAtUtc: nowUtc,
+            ct: ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            if (tx != null)
+            {
+                await tx.CommitAsync(ct);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && pg.SqlState == "23505")
+        {
+            if (tx != null)
+            {
+                await tx.RollbackAsync(ct);
+            }
+            _db.ChangeTracker.Clear();
+
+            var recovered = await CheckExistingDecisionEventIdAsync(rejectEventId, semanticHash, ct);
+            if (recovered.Found && recovered.PayloadMatches)
+            {
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    eventId = rejectEventId.ToString(),
+                    recommendationId = existing.Id.ToString(),
+                    status = RecommendationStatuses.Rejected,
+                    message = "Yêu cầu Reject trùng EventId (khôi phục sau 23505)."
+                });
+            }
+
+            return Conflict(new
+            {
+                message = "Xung đột đồng thời hoặc trùng EventId với payload khác khi từ chối đề xuất.",
+                eventId = rejectEventId.ToString()
+            });
+        }
 
         return Ok(new
         {
@@ -965,6 +1262,161 @@ public class RecommendationsController : ControllerBase
             profileFrozen = isProfileFrozen,
             respondedAt = nowUtc.ToString("o"),
             message = "Đã từ chối đề xuất và lưu phản hồi vào cơ sở dữ liệu."
+        });
+    }
+
+    /// <summary>
+    /// Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): POST /api/recommendations/impressions
+    /// Persists a 10-field RecommendationImpressionEvent with global EventId idempotency.
+    /// </summary>
+    [HttpPost("impressions")]
+    public async Task<IActionResult> RecordImpressionEvent(
+        [FromBody] RecordImpressionRequest? request,
+        CancellationToken ct = default)
+    {
+        var (userId, _, _) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
+
+        if (request == null ||
+            !request.EventId.HasValue || request.EventId.Value == Guid.Empty ||
+            !request.ExperimentSessionId.HasValue || request.ExperimentSessionId.Value == Guid.Empty ||
+            string.IsNullOrWhiteSpace(request.DashboardCondition) ||
+            !request.CanonicalBatchId.HasValue || request.CanonicalBatchId.Value == Guid.Empty ||
+            !request.RecommendationId.HasValue || request.RecommendationId.Value == Guid.Empty ||
+            string.IsNullOrWhiteSpace(request.WidgetCode) ||
+            !request.Rank.HasValue || request.Rank.Value <= 0 ||
+            !request.VisibilityRatio.HasValue || request.VisibilityRatio.Value < 0.0 || request.VisibilityRatio.Value > 1.0 ||
+            !request.VisibleDurationMs.HasValue || request.VisibleDurationMs.Value < 0 ||
+            !request.IsResearchEligible.HasValue ||
+            string.IsNullOrWhiteSpace(request.OccurredAt) ||
+            !DateTimeOffset.TryParse(request.OccurredAt, out var occurredAtUtc))
+        {
+            return BadRequest(new
+            {
+                message = "Thiếu hoặc sai định dạng một trong 10 trường bắt buộc của Impression Event (EventId, ExperimentSessionId, DashboardCondition, CanonicalBatchId, RecommendationId, WidgetCode, Rank, VisibilityRatio [0..1], VisibleDurationMs >= 0, IsResearchEligible, OccurredAt)."
+            });
+        }
+
+        var normCondition = request.DashboardCondition.Trim().ToUpperInvariant();
+        if (normCondition is not (ExperimentConditions.D2Off or ExperimentConditions.D2On))
+        {
+            return BadRequest(new
+            {
+                message = "DashboardCondition của Impression Event phải là D2_OFF hoặc D2_ON."
+            });
+        }
+
+        var normWidgetCode = request.WidgetCode.Trim().ToUpperInvariant();
+
+        // Check global EventId idempotency BEFORE inserting
+        var existingEvent = await _db.RecommendationImpressionEvents
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.EventId == request.EventId.Value, ct);
+
+        if (existingEvent != null)
+        {
+            bool payloadMatches =
+                existingEvent.ExperimentSessionId == request.ExperimentSessionId.Value &&
+                string.Equals(existingEvent.DashboardCondition, normCondition, StringComparison.OrdinalIgnoreCase) &&
+                existingEvent.CanonicalBatchId == request.CanonicalBatchId.Value &&
+                existingEvent.RecommendationId == request.RecommendationId.Value &&
+                string.Equals(existingEvent.WidgetCode, normWidgetCode, StringComparison.OrdinalIgnoreCase) &&
+                existingEvent.Rank == request.Rank.Value;
+
+            if (!payloadMatches)
+            {
+                return Conflict(new
+                {
+                    message = "Impression EventId đã tồn tại với payload khác (DATA QUALITY ISSUE / conflict).",
+                    eventId = request.EventId.Value.ToString()
+                });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                idempotentReplay = true,
+                eventId = existingEvent.EventId.ToString(),
+                recommendationId = existingEvent.RecommendationId.ToString(),
+                receivedAtUtc = existingEvent.ReceivedAtUtc.ToString("o")
+            });
+        }
+
+        var recommendation = await _db.Recommendations
+            .AsNoTracking()
+            .Include(r => r.Widget)
+            .FirstOrDefaultAsync(r => r.Id == request.RecommendationId.Value, ct);
+
+        if (recommendation == null)
+        {
+            return NotFound(new { message = $"Không tìm thấy recommendation '{request.RecommendationId.Value}'." });
+        }
+
+        if (recommendation.UserId != userId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Không được phép ghi nhận impression cho recommendation của người dùng khác."
+            });
+        }
+
+        var entity = new RecommendationImpressionEvent
+        {
+            Id = Guid.NewGuid(),
+            EventId = request.EventId.Value,
+            ExperimentSessionId = request.ExperimentSessionId.Value,
+            DashboardCondition = normCondition,
+            CanonicalBatchId = request.CanonicalBatchId.Value,
+            RecommendationId = request.RecommendationId.Value,
+            WidgetCode = normWidgetCode,
+            Rank = request.Rank.Value,
+            VisibilityRatio = request.VisibilityRatio.Value,
+            VisibleDurationMs = request.VisibleDurationMs.Value,
+            IsResearchEligible = request.IsResearchEligible.Value,
+            OccurredAtUtc = occurredAtUtc.ToUniversalTime(),
+            ReceivedAtUtc = DateTimeOffset.UtcNow,
+            UserId = userId
+        };
+
+        _db.RecommendationImpressionEvents.Add(entity);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && pg.SqlState == "23505")
+        {
+            _db.ChangeTracker.Clear();
+            var concurrent = await _db.RecommendationImpressionEvents
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.EventId == request.EventId.Value, ct);
+            if (concurrent != null &&
+                concurrent.RecommendationId == request.RecommendationId.Value &&
+                concurrent.CanonicalBatchId == request.CanonicalBatchId.Value &&
+                string.Equals(concurrent.WidgetCode, normWidgetCode, StringComparison.OrdinalIgnoreCase))
+            {
+                return Ok(new
+                {
+                    success = true,
+                    idempotentReplay = true,
+                    eventId = concurrent.EventId.ToString(),
+                    recommendationId = concurrent.RecommendationId.ToString(),
+                    receivedAtUtc = concurrent.ReceivedAtUtc.ToString("o")
+                });
+            }
+
+            return Conflict(new
+            {
+                message = "Impression EventId xung đột (23505).",
+                eventId = request.EventId.Value.ToString()
+            });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            idempotentReplay = false,
+            eventId = entity.EventId.ToString(),
+            recommendationId = entity.RecommendationId.ToString(),
+            receivedAtUtc = entity.ReceivedAtUtc.ToString("o")
         });
     }
 
@@ -1440,5 +1892,87 @@ public class RecommendationsController : ControllerBase
 
         int fallbackY = occupiedRects.Count > 0 ? occupiedRects.Max(r => r.Y + r.H) : 0;
         return (0, fallbackY);
+    }
+
+    private async Task<IDbContextTransaction?> BeginRecommendationSerializedTransactionAsync(Guid recommendationId, CancellationToken ct)
+    {
+        if (!_db.Database.IsRelational())
+        {
+            return null;
+        }
+
+        var tx = await _db.Database.BeginTransactionAsync(ct);
+        await _db.Database.ExecuteSqlRawAsync(
+            "SELECT \"Id\" FROM \"Recommendations\" WHERE \"Id\" = {0} FOR UPDATE",
+            new object[] { recommendationId },
+            ct);
+        return tx;
+    }
+
+    private static string ComputeDecisionSemanticHash(
+        Guid? experimentSessionId,
+        string? dashboardCondition,
+        Guid canonicalBatchId,
+        Guid recommendationId,
+        string widgetCode,
+        string eventType)
+    {
+        var canonical = $"{experimentSessionId?.ToString() ?? "NULL"}|{(dashboardCondition ?? "NULL").Trim().ToUpperInvariant()}|{canonicalBatchId}|{recommendationId}|{widgetCode.Trim().ToUpperInvariant()}|{eventType.Trim().ToUpperInvariant()}";
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    private async Task<(bool Found, bool PayloadMatches)> CheckExistingDecisionEventIdAsync(
+        Guid eventId,
+        string expectedSemanticHash,
+        CancellationToken ct)
+    {
+        var existing = await _db.DecisionEventHistory
+            .AsNoTracking()
+            .Where(e => e.EventId == eventId)
+            .Select(e => new { e.ClientSemanticHash })
+            .FirstOrDefaultAsync(ct);
+
+        if (existing == null)
+        {
+            return (false, false);
+        }
+
+        return (true, string.Equals(existing.ClientSemanticHash, expectedSemanticHash, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task AppendDecisionEventAsync(
+        Guid eventId,
+        Guid? experimentSessionId,
+        string? dashboardCondition,
+        Guid canonicalBatchId,
+        Guid recommendationId,
+        string widgetCode,
+        string eventType,
+        Guid actorUserId,
+        string clientSemanticHash,
+        DateTimeOffset createdAtUtc,
+        CancellationToken ct)
+    {
+        var maxSeq = await _db.DecisionEventHistory
+            .Where(e => e.RecommendationId == recommendationId)
+            .Select(e => (int?)e.EventSequence)
+            .MaxAsync(ct) ?? 0;
+
+        _db.DecisionEventHistory.Add(new DecisionEventHistory
+        {
+            Id = Guid.NewGuid(),
+            EventId = eventId,
+            ExperimentSessionId = experimentSessionId,
+            DashboardCondition = dashboardCondition,
+            CanonicalBatchId = canonicalBatchId,
+            RecommendationId = recommendationId,
+            WidgetCode = widgetCode,
+            EventType = eventType,
+            EventSequence = maxSeq + 1,
+            ActorUserId = actorUserId,
+            ClientSemanticHash = clientSemanticHash,
+            CreatedAtUtc = createdAtUtc
+        });
     }
 }

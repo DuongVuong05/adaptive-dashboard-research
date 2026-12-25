@@ -575,3 +575,82 @@ def evaluate_ranking_dataframe(
         },
         "policy_metadata": cfg.policy_metadata(),
     }
+
+
+def evaluate_dual_axis_ranking(
+    rankings_df: pd.DataFrame,
+    *,
+    primary_gt_df: Optional[pd.DataFrame] = None,
+    secondary_gt_df: Optional[pd.DataFrame] = None,
+    k_values: Tuple[int, ...] = (1, 3, 5),
+    cohort_col: Optional[str] = "Cohort",
+) -> Dict[str, Any]:
+    """
+    Phase 4.4 (B1 / QD-1 PA-3 v1.1): Evaluate Primary GT (Axis 3A: Role×Task×Widget) and
+    Secondary GT (Axis 2A: Participant×Widget) STRICTLY SEPARATELY (never merged).
+    Reports both strict (rel >= 2) and sensitivity (rel >= 1) thresholds plus optional
+    3-cohort stratification (cold_start, overall_warm, explicit_active).
+    """
+    strict_cfg = RankingMetricsConfig(
+        k_values=k_values,
+        relevance_threshold=2.0,
+        policy_status="APPROVED_BY_GVHD_QD1_PA3_V1_1",
+        gvhd_references=("QD-1", "G-03"),
+    )
+    sens_cfg = RankingMetricsConfig(
+        k_values=k_values,
+        relevance_threshold=1.0,
+        policy_status="APPROVED_BY_GVHD_QD1_PA3_V1_1",
+        gvhd_references=("QD-1", "G-03"),
+    )
+
+    result: Dict[str, Any] = {
+        "policy": "QD-1 PA-3 v1.1 (Dual Unmerged Axes: Primary 3A + Secondary 2A)",
+        "primary_axis_3a": None,
+        "secondary_axis_2a": None,
+        "by_cohort": {},
+    }
+
+    if primary_gt_df is not None and not primary_gt_df.empty:
+        rel_col = "RelevanceLabel" if "RelevanceLabel" in primary_gt_df.columns else "FinalRelevance"
+        result["primary_axis_3a"] = {
+            "strict_rel_ge_2": evaluate_ranking_dataframe(
+                rankings_df, primary_gt_df, config=strict_cfg, relevance_col=rel_col
+            ),
+            "sensitivity_rel_ge_1": evaluate_ranking_dataframe(
+                rankings_df, primary_gt_df, config=sens_cfg, relevance_col=rel_col
+            ),
+        }
+
+        if cohort_col and cohort_col in rankings_df.columns:
+            for cohort_name, c_grp in rankings_df.groupby(cohort_col, sort=True):
+                result["by_cohort"][str(cohort_name)] = evaluate_ranking_dataframe(
+                    c_grp, primary_gt_df, config=strict_cfg, relevance_col=rel_col
+                )["by_algorithm"]
+
+    if secondary_gt_df is not None and not secondary_gt_df.empty:
+        # Secondary Axis 2A keys by ParticipantCode (treated as query unit, never merged with 3A)
+        rel_col = "RelevanceLabel" if "RelevanceLabel" in secondary_gt_df.columns else "FinalRelevance"
+        sec_rank = rankings_df.copy()
+        sec_gt = secondary_gt_df.copy()
+        if "ParticipantCode" in sec_rank.columns and "ParticipantCode" in sec_gt.columns:
+            sec_rank["_SecondaryQueryKey"] = sec_rank["ParticipantCode"].astype(str).str.strip()
+            sec_gt["_SecondaryQueryKey"] = sec_gt["ParticipantCode"].astype(str).str.strip()
+            result["secondary_axis_2a"] = {
+                "strict_rel_ge_2": evaluate_ranking_dataframe(
+                    sec_rank,
+                    sec_gt,
+                    config=strict_cfg,
+                    task_col="_SecondaryQueryKey",
+                    relevance_col=rel_col,
+                ),
+                "sensitivity_rel_ge_1": evaluate_ranking_dataframe(
+                    sec_rank,
+                    sec_gt,
+                    config=sens_cfg,
+                    task_col="_SecondaryQueryKey",
+                    relevance_col=rel_col,
+                ),
+            }
+
+    return result

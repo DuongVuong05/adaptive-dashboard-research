@@ -29,6 +29,38 @@ public class PreferencesController : ControllerBase
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
 
+        // Phase 4.4 (QD-3c / V3-04): Block M5 preference profile leakage during controlled D0/D1/D2_OFF sessions
+        // for all non-ADMIN participants (including LEADERSHIP).
+        if (roleCode != RoleCodes.Admin)
+        {
+            var participantCode = await _db.ExperimentSubjectMappings
+                .AsNoTracking()
+                .Where(m => m.UserId == userId)
+                .Select(m => m.ParticipantCode)
+                .FirstOrDefaultAsync(ct);
+
+            if (!string.IsNullOrWhiteSpace(participantCode))
+            {
+                var activeSession = await _db.ExperimentSessions
+                    .AsNoTracking()
+                    .Where(s => s.ParticipantCode == participantCode && s.Status == ExperimentSessionStatuses.InProgress)
+                    .OrderByDescending(s => s.StartedAt)
+                    .Select(s => new { s.CurrentCondition, s.ShowExplanations })
+                    .FirstOrDefaultAsync(ct);
+
+                if (activeSession != null &&
+                    !ExperimentControlService.ResolveShowExplanationsForCondition(
+                        activeSession.CurrentCondition, activeSession.ShowExplanations))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new
+                    {
+                        message = $"Hồ sơ sở thích cá nhân (M5) bị ẩn trong điều kiện {activeSession.CurrentCondition} để tránh rò rỉ điểm số định lượng.",
+                        currentCondition = activeSession.CurrentCondition
+                    });
+                }
+            }
+        }
+
         var permittedWidgets = await (from perm in _db.WidgetRolePermissions.AsNoTracking()
                                       join w in _db.Widgets.AsNoTracking() on perm.WidgetId equals w.Id
                                       where perm.RoleId == effectiveRoleId && perm.IsAllowed && w.Status == WidgetStatuses.Active
@@ -81,6 +113,30 @@ public class PreferencesController : ControllerBase
     {
         var (userId, roleId, roleCode) = await User.GetVerifiedUserAndRoleAsync(_db, ct);
         var effectiveRoleId = roleCode == RoleCodes.Admin ? DatabaseSeeder.LeadershipRoleId : roleId;
+
+        // Phase 4.4 (QD-2): Block preference reset when an active controlled session has IsProfileFrozen == true
+        var participantCode = await _db.ExperimentSubjectMappings
+            .AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .Select(m => m.ParticipantCode)
+            .FirstOrDefaultAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(participantCode))
+        {
+            var hasFrozenActiveSession = await _db.ExperimentSessions
+                .AsNoTracking()
+                .AnyAsync(s => s.ParticipantCode == participantCode &&
+                               s.Status == ExperimentSessionStatuses.InProgress &&
+                               s.IsProfileFrozen, ct);
+
+            if (hasFrozenActiveSession)
+            {
+                return Conflict(new
+                {
+                    message = "Hồ sơ sở thích đã bị đóng băng trong giai đoạn đánh giá D2 (IsProfileFrozen = true), không thể đặt lại."
+                });
+            }
+        }
 
         var userPrefs = await _db.UserPreferences
             .Where(p => p.UserId == userId && p.RoleId == effectiveRoleId)
@@ -176,7 +232,7 @@ public class WidgetsController : ControllerBase
                 activeCondition = activeSession.CurrentCondition;
                 isProfileFrozen = activeSession.IsProfileFrozen;
 
-                if (roleCode is not (RoleCodes.Admin or RoleCodes.Leadership) &&
+                if (roleCode != RoleCodes.Admin &&
                     (string.Equals(activeCondition, ExperimentConditions.D0, StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(activeCondition, ExperimentConditions.D1, StringComparison.OrdinalIgnoreCase)))
                 {

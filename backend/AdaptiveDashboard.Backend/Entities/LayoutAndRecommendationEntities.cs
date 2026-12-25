@@ -17,11 +17,14 @@ public class DashboardLayout
     public Guid? ParentLayoutId { get; set; }
     public int GridColumns { get; set; } = 12;
     public string Metadata { get; set; } = "{}";
+    public Guid? ExperimentSessionId { get; set; }
+    public string? DashboardCondition { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public ApplicationUser User { get; set; } = null!;
     public ApplicationRole Role { get; set; } = null!;
     public DashboardLayout? ParentLayout { get; set; }
+    public ExperimentSession? ExperimentSession { get; set; }
     public ICollection<DashboardLayout> ChildLayouts { get; set; } = new List<DashboardLayout>();
     public ICollection<DashboardLayoutItem> Items { get; set; } = new List<DashboardLayoutItem>();
 }
@@ -99,4 +102,54 @@ public class RecommendationFeedback
     public Recommendation Recommendation { get; set; } = null!;
     public ApplicationUser User { get; set; } = null!;
     public ExperimentSession? Session { get; set; }
+}
+
+/// <summary>
+/// Phase 4.4 (QD-3 Patch 6 FIX-08/09/11/20): Append-only authoritative decision event log
+/// for ACCEPT, REJECT, and UNDO actions on Recommendations.
+/// </summary>
+public class DecisionEventHistory
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid EventId { get; set; }
+    public Guid? ExperimentSessionId { get; set; }
+    public string? DashboardCondition { get; set; }
+    public Guid CanonicalBatchId { get; set; }
+    public Guid RecommendationId { get; set; }
+    public string WidgetCode { get; set; } = string.Empty;
+    public string EventType { get; set; } = string.Empty; // ACCEPT | REJECT | UNDO
+    public int EventSequence { get; set; }
+    public Guid ActorUserId { get; set; }
+    public string ClientSemanticHash { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    public Recommendation Recommendation { get; set; } = null!;
+    public ExperimentSession? ExperimentSession { get; set; }
+    public ApplicationUser ActorUser { get; set; } = null!;
+}
+
+/// <summary>
+/// Phase 4.4 (QD-3 Patch 6 FIX-04/05/06/15): 10-field impression telemetry event emitted when a
+/// recommendation card satisfies VisibilityRatio >= 0.50 and VisibleDurationMs >= 1000 ms.
+/// </summary>
+public class RecommendationImpressionEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid EventId { get; set; }
+    public Guid ExperimentSessionId { get; set; }
+    public string DashboardCondition { get; set; } = string.Empty; // D2_OFF | D2_ON
+    public Guid CanonicalBatchId { get; set; }
+    public Guid RecommendationId { get; set; }
+    public string WidgetCode { get; set; } = string.Empty;
+    public int Rank { get; set; }
+    public double VisibilityRatio { get; set; }
+    public int VisibleDurationMs { get; set; }
+    public bool IsResearchEligible { get; set; } = true;
+    public DateTimeOffset OccurredAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset ReceivedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public Guid UserId { get; set; }
+
+    public ExperimentSession ExperimentSession { get; set; } = null!;
+    public Recommendation Recommendation { get; set; } = null!;
+    public ApplicationUser User { get; set; } = null!;
 }

@@ -418,10 +418,17 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DashboardCondition")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("DashboardMode")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<Guid?>("ExperimentSessionId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("GridColumns")
                         .HasColumnType("integer");
@@ -459,6 +466,10 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExperimentSessionId")
+                        .HasDatabaseName("IX_DashboardLayouts_ExperimentSessionId")
+                        .HasFilter("\"ExperimentSessionId\" IS NOT NULL");
+
                     b.HasIndex("ParentLayoutId");
 
                     b.HasIndex("RoleId");
@@ -473,6 +484,8 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
 
                     b.ToTable("DashboardLayouts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_DashboardLayouts_DashboardCondition", "\"DashboardCondition\" IS NULL OR \"DashboardCondition\" IN ('D0', 'D1', 'D2', 'D2_OFF', 'D2_ON')");
+
                             t.HasCheckConstraint("CK_DashboardLayouts_DashboardMode", "\"DashboardMode\" IN ('D0', 'D1', 'D2')");
 
                             t.HasCheckConstraint("CK_DashboardLayouts_GridColumns", "\"GridColumns\" BETWEEN 1 AND 24");
@@ -540,6 +553,79 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                             t.HasCheckConstraint("CK_DashboardLayoutItems_PositionY", "\"PositionY\" >= 0");
 
                             t.HasCheckConstraint("CK_DashboardLayoutItems_Width", "\"Width\" BETWEEN 1 AND 12");
+                        });
+                });
+
+            modelBuilder.Entity("AdaptiveDashboard.Backend.Entities.DecisionEventHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CanonicalBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientSemanticHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DashboardCondition")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EventSequence")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ExperimentSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecommendationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WidgetCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("EventId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_DecisionEventHistory_EventId");
+
+                    b.HasIndex("RecommendationId", "EventSequence")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_DecisionEventHistory_Rec_Seq");
+
+                    b.HasIndex("ExperimentSessionId", "DashboardCondition", "RecommendationId", "EventSequence")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_DecisionEventHistory_Session_Cond_Rec_Seq")
+                        .HasFilter("\"ExperimentSessionId\" IS NOT NULL AND \"DashboardCondition\" IS NOT NULL");
+
+                    b.ToTable("DecisionEventHistory", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DecisionEventHistory_DashboardCondition", "\"DashboardCondition\" IS NULL OR \"DashboardCondition\" IN ('D0', 'D1', 'D2', 'D2_OFF', 'D2_ON')");
+
+                            t.HasCheckConstraint("CK_DecisionEventHistory_EventSequence", "\"EventSequence\" > 0");
+
+                            t.HasCheckConstraint("CK_DecisionEventHistory_EventType", "\"EventType\" IN ('ACCEPT', 'REJECT', 'UNDO')");
                         });
                 });
 
@@ -721,6 +807,9 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                     b.Property<string>("FeedbackNotes")
                         .HasColumnType("text");
 
+                    b.Property<string>("FrozenProfileSnapshotJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<bool>("IsProfileFrozen")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -766,6 +855,13 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
 
                     b.Property<double?>("TrustScore")
                         .HasColumnType("double precision");
+
+                    b.Property<string>("WeightsVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("QD2-W_BASE-v1.0");
 
                     b.HasKey("Id");
 
@@ -1382,6 +1478,80 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                             t.HasCheckConstraint("CK_RecommendationFeedbacks_TrustScore", "\"TrustScore\" IS NULL OR (\"TrustScore\" BETWEEN 1 AND 5)");
 
                             t.HasCheckConstraint("CK_RecommendationFeedbacks_UsefulnessScore", "\"UsefulnessScore\" IS NULL OR (\"UsefulnessScore\" BETWEEN 1 AND 5)");
+                        });
+                });
+
+            modelBuilder.Entity("AdaptiveDashboard.Backend.Entities.RecommendationImpressionEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CanonicalBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DashboardCondition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ExperimentSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsResearchEligible")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecommendationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("VisibilityRatio")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("VisibleDurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WidgetCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_RecommendationImpressionEvents_EventId");
+
+                    b.HasIndex("RecommendationId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ExperimentSessionId", "DashboardCondition", "CanonicalBatchId", "RecommendationId")
+                        .HasDatabaseName("IX_RecImpressions_Session_Cond_Batch_Rec");
+
+                    b.ToTable("RecommendationImpressionEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RecImpressions_DashboardCondition", "\"DashboardCondition\" IN ('D2_OFF', 'D2_ON')");
+
+                            t.HasCheckConstraint("CK_RecImpressions_Rank", "\"Rank\" > 0");
+
+                            t.HasCheckConstraint("CK_RecImpressions_VisibilityRatio", "\"VisibilityRatio\" >= 0.0 AND \"VisibilityRatio\" <= 1.0");
+
+                            t.HasCheckConstraint("CK_RecImpressions_VisibleDurationMs", "\"VisibleDurationMs\" >= 0");
                         });
                 });
 
@@ -2043,6 +2213,11 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
 
             modelBuilder.Entity("AdaptiveDashboard.Backend.Entities.DashboardLayout", b =>
                 {
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.ExperimentSession", "ExperimentSession")
+                        .WithMany()
+                        .HasForeignKey("ExperimentSessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("AdaptiveDashboard.Backend.Entities.DashboardLayout", "ParentLayout")
                         .WithMany("ChildLayouts")
                         .HasForeignKey("ParentLayoutId")
@@ -2059,6 +2234,8 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ExperimentSession");
 
                     b.Navigation("ParentLayout");
 
@@ -2084,6 +2261,32 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                     b.Navigation("Layout");
 
                     b.Navigation("Widget");
+                });
+
+            modelBuilder.Entity("AdaptiveDashboard.Backend.Entities.DecisionEventHistory", b =>
+                {
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.ApplicationUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.ExperimentSession", "ExperimentSession")
+                        .WithMany()
+                        .HasForeignKey("ExperimentSessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.Recommendation", "Recommendation")
+                        .WithMany()
+                        .HasForeignKey("RecommendationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("ExperimentSession");
+
+                    b.Navigation("Recommendation");
                 });
 
             modelBuilder.Entity("AdaptiveDashboard.Backend.Entities.Enrollment", b =>
@@ -2289,6 +2492,33 @@ namespace AdaptiveDashboard.Backend.Data.Migrations
                     b.Navigation("Recommendation");
 
                     b.Navigation("Session");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AdaptiveDashboard.Backend.Entities.RecommendationImpressionEvent", b =>
+                {
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.ExperimentSession", "ExperimentSession")
+                        .WithMany()
+                        .HasForeignKey("ExperimentSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.Recommendation", "Recommendation")
+                        .WithMany()
+                        .HasForeignKey("RecommendationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AdaptiveDashboard.Backend.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExperimentSession");
+
+                    b.Navigation("Recommendation");
 
                     b.Navigation("User");
                 });

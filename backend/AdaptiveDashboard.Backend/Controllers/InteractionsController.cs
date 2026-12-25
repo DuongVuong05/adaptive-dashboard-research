@@ -240,7 +240,7 @@ public class InteractionsController : ControllerBase
             });
         }
 
-        if (widgetId.HasValue && !isProfileFrozen)
+        if (widgetId.HasValue && ShouldMutateUserPreferences(activeExperimentSessionId, isProfileFrozen, currentCondition))
         {
             await UpdatePreferenceScoreAsync(userId, roleId, widgetId.Value, normAction, sanitizedDwellTimeMs, metadataJson, ct);
         }
@@ -401,7 +401,7 @@ public class InteractionsController : ControllerBase
                 continue;
             }
 
-            if (widgetId.HasValue && !isProfileFrozen)
+            if (widgetId.HasValue && ShouldMutateUserPreferences(activeExperimentSessionId, isProfileFrozen, currentCondition))
             {
                 await UpdatePreferenceScoreAsync(userId, roleId, widgetId.Value, normAction, sanitizedEvDwellMs, evMetadataJson, ct);
             }
@@ -829,6 +829,26 @@ public class InteractionsController : ControllerBase
     /// (for telemetry linkage) and IsProfileFrozen flag (to freeze UserPreferences during D2 EVALUATION).
     /// Outside an active experiment session, returns (null, false).
     /// </summary>
+    /// <summary>
+    /// Phase 4.4 (QD-2): Outside controlled sessions, UserPreferences always update normally.
+    /// Inside an active controlled session, UserPreferences mutate ONLY during D2 LEARNING
+    /// (never in D0/D1 and never when IsProfileFrozen == true).
+    /// </summary>
+    private static bool ShouldMutateUserPreferences(Guid? activeExperimentSessionId, bool isProfileFrozen, string? currentCondition)
+    {
+        if (!activeExperimentSessionId.HasValue)
+        {
+            return true;
+        }
+
+        if (isProfileFrozen)
+        {
+            return false;
+        }
+
+        return ExperimentControlService.IsD2Condition(currentCondition);
+    }
+
     private async Task<(Guid? ActiveExperimentSessionId, bool IsProfileFrozen, string? CurrentCondition)> ResolveActiveExperimentContextAsync(
         Guid userId,
         CancellationToken ct)
